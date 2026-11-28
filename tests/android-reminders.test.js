@@ -106,17 +106,22 @@ describe("Android idea reminder lifecycle", () => {
     });
     expect(scheduled.size).toBe(8);
     expect(await previewIdeaReminder()).toBe(true);
+    presented.set(processingAlert.identifier, { request: processingAlert });
+    await cancelPendingGenericNotifications();
+    expect(scheduled.size).toBe(7);
+    expect(presented.size).toBe(1);
+    scheduled.set(processingAlert.identifier, processingAlert);
     savedHour = null;
     expect(await syncIdeaReminders()).toBe("off");
     expect([...scheduled.values()]).toEqual([processingAlert]);
     expect(presented.size).toBe(0);
   });
 
-  test("reports a blocked Android channel or permission and rebuilds once restored", async () => {
+  test("reports a blocked Android channel or permission and preserves the recurrence", async () => {
     await syncIdeaReminders();
     channelImportance = 0;
     expect(await syncIdeaReminders()).toBe("blocked");
-    expect(scheduled.size).toBe(0);
+    expect(scheduled.size).toBe(7);
     expect(await previewIdeaReminder()).toBe(false);
 
     channelImportance = 3;

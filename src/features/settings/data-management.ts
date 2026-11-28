@@ -5,7 +5,10 @@
  * @license MIT
  */
 
-import { syncIdeaReminders } from "@/features/notifications/android-notifications";
+import {
+  cancelPendingGenericNotifications,
+  syncIdeaReminders,
+} from "@/features/notifications/android-notifications";
 import { LocalDataDeletion } from "@/features/storage/deletion";
 import type {
   DeletionReceipt,
@@ -42,14 +45,20 @@ async function deleteLocal(target: DeleteTarget): Promise<DeletionReceipt> {
 }
 
 /** Leaves SQLite preferences and protected credentials in place. */
-export function deleteAllIdeas() {
-  return deleteLocal({ kind: "all-ideas" });
+export async function deleteAllIdeas() {
+  const receipt = await deleteLocal({ kind: "all-ideas" });
+  await cancelPendingGenericNotifications().catch(() => undefined);
+  return receipt;
 }
 
 /** Removes every idea, SQLite preference, legacy setup item, and versioned credential slot. */
 export async function fullReset() {
-  const receipt = await deleteLocal({ kind: "full-reset" });
-  await clearSetupMetadata();
-  await syncIdeaReminders().catch(() => undefined);
-  return receipt;
+  try {
+    const receipt = await deleteLocal({ kind: "full-reset" });
+    await cancelPendingGenericNotifications().catch(() => undefined);
+    await clearSetupMetadata();
+    return receipt;
+  } finally {
+    await syncIdeaReminders().catch(() => undefined);
+  }
 }

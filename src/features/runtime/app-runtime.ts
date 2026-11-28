@@ -133,7 +133,9 @@ async function hydrate(): Promise<AppRuntime> {
   requireAndroid();
   // Legacy setup migration runs before the shared handle is opened.
   const preferences = await readPreferences();
-  await cancelPendingGenericNotifications(preferences.notifications);
+  void cancelPendingGenericNotifications(preferences.notifications).catch(
+    () => undefined,
+  );
   const database = await openAppDatabase();
   let runner: ForegroundJobRunner | null = null;
   let unsubscribeDatabase: (() => void) | null = null;

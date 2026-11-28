@@ -93,6 +93,8 @@ describe("daily idea reminder configuration", () => {
   });
 
   test("routes only bundled reminder prompts and preserves report deep links", () => {
+    expect(notificationDestination(undefined)).toBeNull();
+    expect(notificationDestination(null)).toBeNull();
     expect(
       notificationDestination({ eventType: IDEA_REMINDER_EVENT, prompt: "2" }),
     ).toEqual({

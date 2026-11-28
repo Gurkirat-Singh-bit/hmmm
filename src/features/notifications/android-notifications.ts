@@ -21,6 +21,7 @@ import {
   IDEA_REMINDER_CHANNEL,
   IDEA_REMINDER_EVENT,
   IDEA_REMINDER_PREVIEW,
+  ideaReminderHour,
   ideaReminderPrompt,
   ideaReminderSchedule,
   isIdeaReminder,
@@ -145,36 +146,33 @@ export const androidNotificationPort: NotificationPort = {
   },
 };
 
-/** Removes scheduled and visible alerts disabled by the current preference set. */
+/** Dismisses processing alerts disabled by preferences, or all after idea deletion. */
 export async function cancelPendingGenericNotifications(
-  preferences: NotificationPreferences,
+  preferences?: NotificationPreferences,
 ) {
   const notifications = await loadNotifications();
   if (!notifications) return;
-  const scheduled = await notifications.getAllScheduledNotificationsAsync();
-  const presented = await notifications.getPresentedNotificationsAsync();
+  const shouldRemove = ({
+    content,
+  }: import("expo-notifications").NotificationRequest) => {
+    const type = content.data?.[NOTIFICATION_DATA_KEYS.eventType];
+    return (
+      (type === "processing-complete" || type === "processing-failed") &&
+      (!preferences || !notificationIsEnabled(type, preferences))
+    );
+  };
+  const [scheduled, presented] = await Promise.all([
+    notifications.getAllScheduledNotificationsAsync(),
+    notifications.getPresentedNotificationsAsync(),
+  ]);
   await Promise.all([
     ...scheduled
-      .filter(
-        ({ identifier, content }) =>
-          !isIdeaReminder(identifier) &&
-          !notificationIsEnabled(
-            content.data?.[NOTIFICATION_DATA_KEYS.eventType],
-            preferences,
-          ),
-      )
+      .filter(shouldRemove)
       .map(({ identifier }) =>
         notifications.cancelScheduledNotificationAsync(identifier),
       ),
     ...presented
-      .filter(
-        ({ request }) =>
-          !isIdeaReminder(request.identifier) &&
-          !notificationIsEnabled(
-            request.content.data?.[NOTIFICATION_DATA_KEYS.eventType],
-            preferences,
-          ),
-      )
+      .filter(({ request }) => shouldRemove(request))
       .map(({ request }) =>
         notifications.dismissNotificationAsync(request.identifier),
       ),
@@ -216,13 +214,11 @@ export function syncIdeaReminders() {
     if (!notifications) return "unavailable";
 
     const { notifications: preferences } = await readPreferences();
-    const desired = ideaReminderSchedule(
+    const plan = ideaReminderSchedule(
       preferences.ideaReminderHour,
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    const blocked =
-      desired.length > 0 && !(await reminderDelivery(notifications));
-    const plan = blocked ? [] : desired;
+    const blocked = plan.length > 0 && !(await reminderDelivery(notifications));
     const desiredIds = new Set(plan.map(({ identifier }) => identifier));
     const scheduled = await notifications.getAllScheduledNotificationsAsync();
     for (const { identifier } of scheduled) {
@@ -240,6 +236,7 @@ export function syncIdeaReminders() {
       }
     }
 
+    // Keep alarms while muted so Android can resume delivery after settings change.
     const scheduledIds = new Set(scheduled.map(({ identifier }) => identifier));
     for (const { identifier, weekday, hour, prompt } of plan) {
       if (scheduledIds.has(identifier)) continue;
@@ -266,7 +263,7 @@ export function previewIdeaReminder() {
     if (!notifications || !(await reminderDelivery(notifications)))
       return false;
     const preferences = (await readPreferences()).notifications;
-    if (preferences.ideaReminderHour == null) return false;
+    if (ideaReminderHour(preferences.ideaReminderHour) === null) return false;
     await notifications.scheduleNotificationAsync({
       identifier: IDEA_REMINDER_PREVIEW,
       content: reminderContent(String(new Date().getDay()), true),

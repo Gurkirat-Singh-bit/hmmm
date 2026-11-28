@@ -311,6 +311,7 @@ describe("SQLite repositories", () => {
     await repositories.preferences.save({
       ...preferences,
       displayName: "Local user",
+      notifications: { ...preferences.notifications, ideaReminderHour: 19 },
       speechProvider: {
         providerId: "openai",
         model: "whisper-1",
@@ -328,11 +329,46 @@ describe("SQLite repositories", () => {
     const bundle = await repositories.exports.readNonSecretBundle(now);
     expect(JSON.stringify(bundle)).not.toContain("must-not-export");
     expect(bundle.preferences.speechProvider.providerId).toBe("openai");
+    expect(bundle.preferences.notifications.ideaReminderHour).toBe(19);
     expect(bundle.preferences.researchSource).toEqual({
       kind: "external",
       providerId: "serpapi",
       engine: "google",
     });
+  });
+
+  test("keeps the reminder preference after deleting ideas and clears it on full reset", async () => {
+    const preferences = await repositories.preferences.get();
+    expect(preferences.notifications.ideaReminderHour).toBeUndefined();
+    const notifications = {
+      enabled: true,
+      reportReady: true,
+      processingFailed: false,
+      ideaReminderHour: 13,
+    };
+    await repositories.preferences.save({
+      ...preferences,
+      notifications,
+      updatedAt: now,
+    });
+
+    await repositories.deletions.stage({
+      operationId: "delete-ideas",
+      target: { kind: "all-ideas" },
+      requestedAt: now,
+    });
+    expect((await repositories.preferences.get()).notifications).toEqual(
+      notifications,
+    );
+
+    await repositories.deletions.stage({
+      operationId: "reset-app",
+      target: { kind: "full-reset" },
+      requestedAt: now,
+    });
+    expect((await repositories.preferences.get()).notifications).toEqual(
+      preferences.notifications,
+    );
   });
 
   test("backfills legacy preferences to AI-native research", async () => {

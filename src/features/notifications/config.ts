@@ -107,7 +107,8 @@ export function isIdeaReminder(identifier: string) {
 }
 
 /** Reads the notification destination from known app payload fields. */
-export function notificationDestination(data: Record<string, unknown>) {
+export function notificationDestination(data?: Record<string, unknown> | null) {
+  if (!data) return null;
   if (data[NOTIFICATION_DATA_KEYS.eventType] === IDEA_REMINDER_EVENT) {
     const prompt = data[NOTIFICATION_DATA_KEYS.prompt];
     return typeof prompt === "string" && ideaReminderPrompt(prompt)
