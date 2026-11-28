@@ -5,6 +5,7 @@
  * @license MIT
  */
 
+import { syncIdeaReminders } from "@/features/notifications/android-notifications";
 import { LocalDataDeletion } from "@/features/storage/deletion";
 import type {
   DeletionReceipt,
@@ -49,5 +50,6 @@ export function deleteAllIdeas() {
 export async function fullReset() {
   const receipt = await deleteLocal({ kind: "full-reset" });
   await clearSetupMetadata();
+  await syncIdeaReminders().catch(() => undefined);
   return receipt;
 }

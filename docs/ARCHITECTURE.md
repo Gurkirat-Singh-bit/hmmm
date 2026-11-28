@@ -81,7 +81,7 @@ Responsibilities:
 
 - Change speech and AI provider/model configuration.
 - Persist an app and generated-content language preference.
-- Manage notification preferences.
+- Manage daily idea reminders and background processing alerts in Settings → Notifications.
 - Enable or disable optional web research.
 - Choose whether original audio is retained after successful transcription.
 - Export all non-secret user data.
@@ -105,6 +105,16 @@ Settings secondary routes:
 | `/settings/about` | Show app identity, version, MIT license, repository, and issue tracker |
 
 Provider presets and default endpoints belong in dedicated configuration modules, not screen files.
+
+#### Daily idea reminders
+
+Reminders are opt-in and saved in SQLite. The Android scheduler owns delivery, with one weekly trigger per weekday and a consistent local hour. Each weekday uses a different bundled question. Tapping opens Capture with the same question above the recorder and waits for the user to start recording. Reminders use a dedicated Android channel and contain no recorded or generated idea content. Android may delay delivery around the selected hour under battery restrictions. Startup and foreground resume repair missing schedules and reconcile timezone changes.
+
+- Rogers and Milkman found that distinctive, associated cues can improve follow-through. The app connects each cue to one specific action, tapping through to record a thought. [Reminders Through Association](https://toddrogers.scholars.harvard.edu/publications/reminders-through-association)
+- Baird and colleagues found that an undemanding incubation task improved performance on creative problems participants had already seen. Prompts invite people to revisit everyday observations and unfinished thoughts. This is a design hypothesis about idea capture. [Inspired by Distraction](https://pubmed.ncbi.nlm.nih.gov/22941876/)
+- Fitz and colleagues tested predictable notification batches in a randomized field experiment. The app applies that predictability through one user-chosen daily reminder. [Batching Smartphone Notifications Can Improve Well-Being](https://scholars.duke.edu/publication/1402953)
+
+On an installed Android build, turn on **Daily idea reminder** in **Settings → Notifications** and tap **Send test reminder**. Open the Android notification tray and tap the preview. Capture should display the same question. For recurring delivery, choose the next available local time and leave the app in the background, then tap the reminder. Also verify that changing the time replaces the previous schedule, and that switching reminders off cancels future prompts while enabled processing alerts continue.
 
 ### 3.5 Idea Detail
 

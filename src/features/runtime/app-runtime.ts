@@ -28,6 +28,7 @@ import { JOB_RUNTIME } from "@/features/jobs/config";
 import {
   androidNotificationPort,
   cancelPendingGenericNotifications,
+  syncIdeaReminders,
 } from "@/features/notifications/android-notifications";
 import {
   readPreferences,
@@ -181,11 +182,13 @@ async function hydrate(): Promise<AppRuntime> {
         void refresh().catch(() => undefined);
       }
     });
-    appStateSubscription = AppState.addEventListener("change", () => {
+    appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void syncIdeaReminders().catch(() => undefined);
       wake();
       void refresh().catch(() => undefined);
     });
     await refresh();
+    void syncIdeaReminders().catch(() => undefined);
     activeRunner.start();
     runtime = appRuntime;
     return appRuntime;

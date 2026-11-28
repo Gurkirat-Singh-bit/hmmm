@@ -239,6 +239,8 @@ export type NotificationPreferences = Readonly<{
   enabled: boolean;
   reportReady: boolean;
   processingFailed: boolean;
+  /** Local hour for a daily prompt. Older records and null keep reminders off. */
+  ideaReminderHour?: number | null;
 }>;
 
 export type ResearchConsent = Readonly<{

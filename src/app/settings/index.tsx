@@ -8,6 +8,7 @@
 import { useRouter, type Href } from "expo-router";
 import {
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
+  BellSimpleIcon as Bell,
   KeyIcon as Key,
   MagnifyingGlassIcon as MagnifyingGlass,
   TextTIcon as TextT,
@@ -40,6 +41,12 @@ export default function SettingsScreen() {
         <View style={styles.content}>
           <SettingsMenu
             additionalConfiguration={[
+              {
+                icon: Bell,
+                label: "Notifications",
+                description: "Idea reminders and processing alerts",
+                onPress: () => router.push("/settings/notifications"),
+              },
               {
                 icon: TextT,
                 label: "System prompt",
