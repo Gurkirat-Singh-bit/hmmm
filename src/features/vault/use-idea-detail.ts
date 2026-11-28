@@ -35,19 +35,23 @@ export function useIdeaDetail(
   captureId: string | undefined,
   selectedRevision: ReportRevision | null,
 ) {
-  const [state, setState] = useState<IdeaDetailState>({
-    loading: true,
+  const [state, setState] = useState<IdeaDetailState>(() => ({
+    loading: Boolean(captureId),
     data: null,
     error: null,
-  });
+  }));
   const [refreshToken, setRefreshToken] = useState(0);
+  const [previousCaptureId, setPreviousCaptureId] = useState(captureId);
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 
+  // Reset the detail while rendering whenever the requested capture changes.
+  if (previousCaptureId !== captureId) {
+    setPreviousCaptureId(captureId);
+    setState({ loading: Boolean(captureId), data: null, error: null });
+  }
+
   useEffect(() => {
-    if (!captureId) {
-      setState({ loading: false, data: null, error: null });
-      return;
-    }
+    if (!captureId) return;
     let active = true;
     let unsubscribe: (() => void) | null = null;
     const load = async () => {

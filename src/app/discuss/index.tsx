@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,16 +21,15 @@ export default function DiscussScreen() {
   const [deleteArmedId, setDeleteArmedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // An armed delete whose idea or thread no longer exists is treated as disarmed.
+  const armedId =
+    deleteArmedId &&
+    (discussion.captures.some(({ id }) => id === deleteArmedId) ||
+      discussion.threads.some(({ captureId }) => captureId === deleteArmedId))
+      ? deleteArmedId
+      : null;
   const openThread = (ideaId: string) =>
     router.push({ pathname: "/discuss/[ideaId]", params: { ideaId } });
-
-  useEffect(() => {
-    if (!deleteArmedId) return;
-    const available =
-      discussion.captures.some(({ id }) => id === deleteArmedId) ||
-      discussion.threads.some(({ captureId }) => captureId === deleteArmedId);
-    if (!available) setDeleteArmedId(null);
-  }, [deleteArmedId, discussion.captures, discussion.threads]);
   const remove = async (id: string) => {
     const capture = discussion.captures.find((item) => item.id === id);
     const thread = discussion.threads.find((item) => item.captureId === id);
@@ -76,7 +75,7 @@ export default function DiscussScreen() {
         ) : null}
         <DiscussionList
           captures={discussion.captures}
-          deleteArmedId={deleteArmedId}
+          deleteArmedId={armedId}
           deletingId={deletingId}
           error={discussion.error}
           loading={discussion.loading}

@@ -82,17 +82,27 @@ export function useDiscussionHome() {
 }
 export function useDiscussionThread(captureId: string | undefined) {
   const [data, setData] = useState<DiscussionThreadData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<NormalizedError | null>(null);
   const [notice, setNotice] = useState<NormalizedError | null>(null);
   const [composer, setComposerState] = useState("");
+  const [loading, setLoading] = useState(Boolean(captureId));
   const [refreshToken, setRefreshToken] = useState(0);
+  const [previousCaptureId, setPreviousCaptureId] = useState(captureId);
   const loadedCaptureId = useRef<string | null>(null);
   const dataRef = useRef<DiscussionThreadData | null>(null);
   const selectedGeneration = useRef<DataGeneration | null>(null);
   const composerRef = useRef("");
   const draftWrites = useRef(Promise.resolve());
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
+
+  // Reset the thread while rendering whenever the requested capture changes,
+  // so switching ideas never shows the previous conversation as loading data.
+  if (previousCaptureId !== captureId) {
+    setPreviousCaptureId(captureId);
+    setLoading(Boolean(captureId));
+    setData(null);
+    setError(null);
+  }
 
   const saveDraft = useCallback(
     (content: string) => {
@@ -120,18 +130,12 @@ export function useDiscussionThread(captureId: string | undefined) {
       selectedGeneration.current = null;
       loadedCaptureId.current = null;
       dataRef.current = null;
-      setLoading(false);
-      setData(null);
-      setError(null);
       return;
     }
     if (loadedCaptureId.current !== captureId) {
       selectedGeneration.current = null;
       dataRef.current = null;
-      setLoading(true);
-      setData(null);
     }
-    setError(null);
     let active = true;
     let loadSequence = 0;
     let unsubscribe: (() => void) | null = null;

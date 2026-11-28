@@ -17,7 +17,7 @@ import {
   MagnifyingGlassIcon as MagnifyingGlass,
   WarningCircleIcon as Warning,
 } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -424,8 +424,11 @@ function ReportBody({
   const [risks, setRisks] = useState(report.content.risks.join("\n"));
   const [nextMove, setNextMove] = useState(report.content.nextMove);
   const [verdict, setVerdict] = useState(report.content.verdict ?? "");
-
-  useEffect(() => {
+  const [previousReport, setPreviousReport] = useState(report);
+  // Reset the editor while rendering whenever a different report revision is
+  // shown, so unsaved drafts never leak across revisions.
+  if (previousReport !== report) {
+    setPreviousReport(report);
     setEditing(false);
     setError(null);
     setGistExpanded(false);
@@ -434,7 +437,7 @@ function ReportBody({
     setRisks(report.content.risks.join("\n"));
     setNextMove(report.content.nextMove);
     setVerdict(report.content.verdict ?? "");
-  }, [report]);
+  }
   const save = async () => {
     const nextEvidence = evidence
       .split("\n")

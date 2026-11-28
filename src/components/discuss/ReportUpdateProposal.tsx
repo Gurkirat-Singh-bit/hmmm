@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, onboardingFonts, radii } from "@/constants/theme";
@@ -22,7 +22,12 @@ export function ReportUpdateProposal({
   proposal: ReportUpdateProposalModel;
 }) {
   const [decision, setDecision] = useState<ProposalDecision>("pending");
-  useEffect(() => setDecision("pending"), [proposal.id]);
+  const [previousProposalId, setPreviousProposalId] = useState(proposal.id);
+  // A new proposal resets the decision while rendering.
+  if (proposal.id !== previousProposalId) {
+    setPreviousProposalId(proposal.id);
+    setDecision("pending");
+  }
   const apply = async () => {
     if (!canApply || decision !== "pending") return;
     setDecision("applying");

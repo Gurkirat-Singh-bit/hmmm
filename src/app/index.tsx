@@ -40,8 +40,6 @@ export default function HomeScreen() {
   const capture = useCapture();
 
   const loadHome = useCallback(() => {
-    setReady(false);
-    setLoadError(null);
     void Promise.all([isOnboardingComplete(), readPreferences()])
       .then(([complete, preferences]) => {
         if (!complete) return router.replace("/onboarding");
@@ -52,6 +50,13 @@ export default function HomeScreen() {
         setLoadError(normalizeError(error, "database").message);
       });
   }, [router]);
+
+  /** User-triggered reload that also clears the previous load state. */
+  const retryHome = () => {
+    setReady(false);
+    setLoadError(null);
+    loadHome();
+  };
 
   useEffect(() => {
     loadHome();
@@ -75,7 +80,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityLabel="Try loading Hmmmidea again"
           accessibilityRole="button"
-          onPress={loadHome}
+          onPress={retryHome}
           style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
         >
           <ArrowClockwise color={colors.inkInverse} size={19} weight="bold" />

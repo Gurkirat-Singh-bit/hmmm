@@ -14,7 +14,7 @@ import {
   TrashIcon as Trash,
 } from "phosphor-react-native";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -49,9 +49,19 @@ export function IdeaDetailHeader({
   );
   const [savingTitle, setSavingTitle] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
-  useEffect(() => {
+  const [titleAnchor, setTitleAnchor] = useState({
+    editing: editingTitle,
+    title: capture.title,
+  });
+  // Revert the draft while rendering whenever the saved title changes or an
+  // edit session ends, so the display never keeps a stale or cancelled draft.
+  if (
+    titleAnchor.editing !== editingTitle ||
+    titleAnchor.title !== capture.title
+  ) {
+    setTitleAnchor({ editing: editingTitle, title: capture.title });
     if (!editingTitle) setTitleDraft(capture.title?.trim() || "Untitled idea");
-  }, [capture.title, editingTitle]);
+  }
   const status = statusText(capture.status);
   const saveTitle = async () => {
     const title = titleDraft.trim();

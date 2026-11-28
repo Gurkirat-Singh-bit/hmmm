@@ -26,13 +26,15 @@ export function useNotificationSettings() {
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setPreferences((await readPreferences()).notifications);
+    const preferences = await readPreferences();
+    setPreferences(preferences.notifications);
   }, []);
 
   useEffect(() => {
-    void load().catch(() =>
-      setMessage("Could not load notification settings."),
-    );
+    // Defer to a microtask so the load's state updates are asynchronous.
+    void Promise.resolve()
+      .then(load)
+      .catch(() => setMessage("Could not load notification settings."));
   }, [load]);
   const save = async (next: NotificationPreferences, confirmation: string) => {
     setSaving(true);

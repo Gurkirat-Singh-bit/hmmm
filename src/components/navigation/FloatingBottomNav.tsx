@@ -12,7 +12,7 @@ import {
   HouseIcon as House,
 } from "phosphor-react-native";
 import { usePathname, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -35,8 +35,8 @@ const tabs = [
 export function FloatingBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const indicatorX = useRef(new Animated.Value(0)).current;
-  const indicatorWidth = useRef(new Animated.Value(0)).current;
+  const [indicatorX] = useState(() => new Animated.Value(0));
+  const [indicatorWidth] = useState(() => new Animated.Value(0));
   const layouts = useRef<Record<string, { width: number; x: number }>>({});
   const initialized = useRef(false);
 

@@ -12,7 +12,7 @@ import {
   PlayIcon as Play,
   TrashIcon as Trash,
 } from "phosphor-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, onboardingFonts, radii } from "@/constants/theme";
 import type { CapturePresentation } from "@/features/capture/state";
@@ -103,7 +103,7 @@ function LiveCaption({
   live: boolean;
   text: string;
 }) {
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
   const lines = liveCaptionLines(text);
   useEffect(() => {
     if (!live) return;

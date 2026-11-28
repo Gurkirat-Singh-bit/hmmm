@@ -25,8 +25,6 @@ export function useSystemPrompt() {
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setMessage(null);
     try {
       const preferences = await readPreferences();
       setPrompt(preferences.customSystemPrompt ?? DEFAULT_REPORT_SYSTEM_PROMPT);
@@ -39,7 +37,8 @@ export function useSystemPrompt() {
   }, []);
 
   useEffect(() => {
-    void load();
+    // Defer to a microtask so the load's state updates are asynchronous.
+    void Promise.resolve().then(load);
   }, [load]);
 
   /** Validates and saves the edited prompt, using null for the built-in default. */
