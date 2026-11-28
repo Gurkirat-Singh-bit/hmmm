@@ -333,6 +333,14 @@ export function requireUtc(...values: readonly string[]) {
     }
   }
 }
+export function hasCredentialParameters(parameters: URLSearchParams) {
+  return [...parameters.keys()].some((key) =>
+    /(?:^|[-_])(api[-_]?key|key|token|auth(?:orization)?|bearer|secret|password|credential|signature|sig|subscription[-_]?key)(?:$|[-_])/i.test(
+      key,
+    ),
+  );
+}
+
 export function requireHttps(source: Pick<SourceRecord, "url" | "domain">) {
   let parsed: URL;
   try {
@@ -346,18 +354,13 @@ export function requireHttps(source: Pick<SourceRecord, "url" | "domain">) {
   }
   const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const domain = source.domain.toLowerCase().replace(/^www\./, "");
-  const hasCredentialParameter = [...parsed.searchParams.keys()].some((key) =>
-    /(?:^|[-_])(api[-_]?key|key|token|auth(?:orization)?|bearer|secret|password|credential|signature|sig|subscription[-_]?key)(?:$|[-_])/i.test(
-      key,
-    ),
-  );
   if (
     parsed.protocol !== "https:" ||
     parsed.username ||
     parsed.password ||
     !hostname ||
     hostname !== domain ||
-    hasCredentialParameter
+    hasCredentialParameters(parsed.searchParams)
   ) {
     throw domainError(
       "invalid-url",
@@ -562,7 +565,8 @@ export async function insertJob(
   }
   if (input.payload.kind === "transcribe-capture")
     requireAudio(input.payload.audio);
-  else requireReportFields(input.payload.explicitlyReplacedUserFields);
+  else if (input.payload.kind === "generate-report")
+    requireReportFields(input.payload.explicitlyReplacedUserFields);
   const existing = await database.getFirstAsync<JobRow>(
     "SELECT * FROM jobs WHERE capture_id = ? AND kind = ? AND revision = ?",
     [input.captureId, input.payload.kind, input.revision],
@@ -583,9 +587,9 @@ export async function insertJob(
   }
 
   const capture = await getCapture(database, input.captureId);
-  if (!capture)
+  if (!capture && input.payload.kind !== "sync-capture")
     throw domainError("not-found", "database", "The capture was deleted.");
-  if (capture.generation !== input.generation) {
+  if (capture && capture.generation !== input.generation) {
     throw domainError(
       "cancelled",
       "database",
@@ -596,7 +600,9 @@ export async function insertJob(
   const inputRevision =
     input.payload.kind === "transcribe-capture"
       ? input.payload.expectedTranscriptRevision
-      : input.payload.transcriptRevision;
+      : input.payload.kind === "generate-report"
+        ? input.payload.transcriptRevision
+        : input.payload.expectedReportRevision;
   await database.runAsync(
     `INSERT INTO jobs (
       id, capture_id, generation, kind, revision, request_id, status, attempts, max_attempts, run_after,

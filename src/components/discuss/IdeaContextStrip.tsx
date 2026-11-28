@@ -10,17 +10,22 @@ import {
   CaretUpIcon as CaretUp,
   LightbulbIcon as Lightbulb,
 } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { colors, onboardingFonts } from "@/constants/theme";
 export function IdeaContextStrip({ gist }: { gist: string | null }) {
   const [expanded, setExpanded] = useState(false);
+  const [previousGist, setPreviousGist] = useState(gist);
   const content =
     gist?.trim() ||
     "The saved report is not ready yet. Earlier messages remain available.";
 
-  useEffect(() => setExpanded(false), [gist]);
+  // Collapse the strip while rendering a different conversation context.
+  if (gist !== previousGist) {
+    setPreviousGist(gist);
+    setExpanded(false);
+  }
 
   return (
     <View style={styles.context}>

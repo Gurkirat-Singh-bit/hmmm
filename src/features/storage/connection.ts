@@ -22,11 +22,13 @@ const observableTables: Readonly<Record<string, LocalDataChange["table"]>> = {
   recording_drafts: "recording-drafts",
   captures: "captures",
   reports: "reports",
+  validation_rounds: "validation-rounds",
   sources: "sources",
   messages: "messages",
   discussion_drafts: "discussion-drafts",
   jobs: "jobs",
   preferences: "preferences",
+  backup_preferences: "backup-preferences",
 };
 export class SqliteStore {
   private writeTail: Promise<void> = Promise.resolve();

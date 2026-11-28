@@ -8,6 +8,8 @@
 import { useRouter, type Href } from "expo-router";
 import {
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
+  BellSimpleIcon as Bell,
+  GithubLogoIcon as GithubLogo,
   KeyIcon as Key,
   MagnifyingGlassIcon as MagnifyingGlass,
   TextTIcon as TextT,
@@ -41,6 +43,12 @@ export default function SettingsScreen() {
           <SettingsMenu
             additionalConfiguration={[
               {
+                icon: Bell,
+                label: "Notifications",
+                description: "Idea reminders and processing alerts",
+                onPress: () => router.push("/settings/notifications"),
+              },
+              {
                 icon: TextT,
                 label: "System prompt",
                 description: "Instructions used to shape idea reports",
@@ -66,6 +74,13 @@ export default function SettingsScreen() {
               },
             ]}
             additionalDataPrivacy={[
+              {
+                icon: GithubLogo,
+                label: "GitHub Backup",
+                description:
+                  "Back up and restore ideas with a private repository",
+                onPress: () => router.push("/settings/backup" as Href),
+              },
               {
                 icon: Trash,
                 label: "Data controls",

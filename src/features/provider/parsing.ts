@@ -10,6 +10,7 @@ import type {
   DiscussionRequest,
   GeneratedReport,
   ResearchCitation,
+  ResearchFinding,
   ResearchResult,
 } from "../domain/providers";
 import { PROVIDER_RESPONSE_LIMITS, RESEARCH_QUERY_LIMITS } from "./config";
@@ -19,6 +20,7 @@ export type CitationInput = Readonly<{
   url: unknown;
   title: unknown;
   text: unknown;
+  origin?: ResearchFinding["origin"];
   publishedAt?: unknown;
 }>;
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -285,6 +287,7 @@ export function normalizeCitations(
         id: `finding-${findings.length + 1}`,
         text,
         sourceIds: [source.id],
+        ...(citation.origin ? { origin: citation.origin } : {}),
       });
     }
   }

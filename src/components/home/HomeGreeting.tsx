@@ -8,7 +8,14 @@
 import { StyleSheet, Text, View } from "react-native";
 import { MainBrandHeader } from "@/components/MainBrandHeader";
 import { colors, onboardingFonts } from "@/constants/theme";
-export function HomeGreeting({ name }: { name: string }) {
+/** Shows the bundled reminder prompt when Capture was opened from a reminder. */
+export function HomeGreeting({
+  name,
+  prompt,
+}: {
+  name: string;
+  prompt?: string;
+}) {
   return (
     <View>
       <MainBrandHeader />
@@ -16,7 +23,9 @@ export function HomeGreeting({ name }: { name: string }) {
         <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
           Hello, {name}
         </Text>
-        <Text style={styles.body}>What idea is on your mind today?</Text>
+        <Text style={styles.body}>
+          {prompt ?? "What idea is on your mind today?"}
+        </Text>
       </View>
     </View>
   );

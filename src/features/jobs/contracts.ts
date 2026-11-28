@@ -15,7 +15,10 @@ import type {
   ReportRevision,
 } from "../domain/contracts";
 
-export type JobKind = "transcribe-capture" | "generate-report";
+import type { SyncJobPayload } from "../backup/contracts";
+
+export type JobKind = "transcribe-capture" | "generate-report" | "sync-capture";
+export type JobLane = "processing" | "backup";
 export type JobStatus =
   "queued" | "running" | "retry-wait" | "succeeded" | "failed" | "cancelled";
 
@@ -35,7 +38,8 @@ export type ReportJobPayload = Readonly<{
   explicitlyReplacedUserFields: readonly ReportField[];
 }>;
 
-export type JobPayload = TranscriptionJobPayload | ReportJobPayload;
+export type JobPayload =
+  TranscriptionJobPayload | ReportJobPayload | SyncJobPayload;
 
 type JobRecordBase = Readonly<{
   id: string;
@@ -84,6 +88,7 @@ export interface JobRepository {
   claimNext(
     now: IsoTimestamp,
     leaseUntil: IsoTimestamp,
+    lane?: JobLane,
   ): Promise<JobRecord | null>;
   succeed(
     id: string,
@@ -108,7 +113,10 @@ export interface JobRepository {
     cancelledAt: IsoTimestamp,
   ): Promise<void>;
   /** Fails exhausted leases and requeues the rest without incrementing attempts again. */
-  requeueExpiredLeases(now: IsoTimestamp): Promise<readonly JobRecord[]>;
+  requeueExpiredLeases(
+    now: IsoTimestamp,
+    lane?: JobLane,
+  ): Promise<readonly JobRecord[]>;
 }
 
 export interface JobHandler<Payload extends JobPayload = JobPayload> {

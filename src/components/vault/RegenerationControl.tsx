@@ -9,7 +9,7 @@ import {
   ArrowsClockwiseIcon as Regenerate,
   CheckIcon as Check,
 } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type {
@@ -52,9 +52,16 @@ export function RegenerationControl({
   report: ReportRecord | null;
 }) {
   const [selected, setSelected] = useState<Set<ReportField>>(() => new Set());
-  useEffect(() => {
+  const [resetAnchor, setResetAnchor] = useState({
+    open,
+    revision: report?.revision,
+  });
+  // Clear the selection while rendering whenever the dialog (re)opens or the
+  // active report revision changes.
+  if (resetAnchor.open !== open || resetAnchor.revision !== report?.revision) {
+    setResetAnchor({ open, revision: report?.revision });
     if (open) setSelected(new Set());
-  }, [open, report?.revision]);
+  }
   if (!open) return null;
   const userFields = report
     ? fields.filter((field) => report.provenance[field].owner === "user")

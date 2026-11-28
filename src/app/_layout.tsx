@@ -53,8 +53,18 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
 
   useEffect(() => {
     if (!navigationState?.key || !runtime.onboardingComplete) return;
-    return registerNotificationResponseHandler((captureId) => {
-      router.replace({ pathname: "/vault/[id]", params: { id: captureId } });
+    return registerNotificationResponseHandler((destination) => {
+      if (destination.kind === "reminder") {
+        router.navigate({
+          pathname: "/",
+          params: { prompt: destination.prompt },
+        });
+        return;
+      }
+      router.replace({
+        pathname: "/vault/[id]",
+        params: { id: destination.captureId },
+      });
     });
   }, [navigationState?.key, router, runtime.onboardingComplete]);
 
@@ -62,10 +72,7 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
   const showFeedback = !onboardingRoute && !pathname.startsWith("/settings");
   return (
     <View style={styles.root}>
-      <StatusBar
-        backgroundColor={onboardingRoute ? colors.darkCanvas : colors.canvas}
-        style={onboardingRoute ? "light" : "dark"}
-      />
+      <StatusBar style={onboardingRoute ? "light" : "dark"} />
       <Stack
         screenOptions={({ route }) => ({
           animation: [
@@ -89,6 +96,7 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
           <Stack.Screen name="discuss/[ideaId]" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/about" />
+          <Stack.Screen name="settings/backup" />
           <Stack.Screen name="settings/data" />
           <Stack.Screen name="settings/export-data" />
           <Stack.Screen name="settings/faq" />
@@ -151,7 +159,7 @@ function RuntimeBootstrap({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  feedbackLayer: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+  feedbackLayer: { ...StyleSheet.absoluteFill, zIndex: 10 },
   bootstrap: {
     flex: 1,
     alignItems: "center",

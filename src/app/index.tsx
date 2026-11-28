@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -31,17 +31,17 @@ import {
   isOnboardingComplete,
   readPreferences,
 } from "@/features/onboarding/storage";
+import { ideaReminderPrompt } from "@/features/notifications/config";
 import { deleteCaptures } from "@/features/vault/vault-service";
 export default function HomeScreen() {
   const router = useRouter();
+  const { prompt } = useLocalSearchParams<{ prompt?: string }>();
   const [name, setName] = useState("there");
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const capture = useCapture();
 
   const loadHome = useCallback(() => {
-    setReady(false);
-    setLoadError(null);
     void Promise.all([isOnboardingComplete(), readPreferences()])
       .then(([complete, preferences]) => {
         if (!complete) return router.replace("/onboarding");
@@ -52,6 +52,13 @@ export default function HomeScreen() {
         setLoadError(normalizeError(error, "database").message);
       });
   }, [router]);
+
+  /** User-triggered reload that also clears the previous load state. */
+  const retryHome = () => {
+    setReady(false);
+    setLoadError(null);
+    loadHome();
+  };
 
   useEffect(() => {
     loadHome();
@@ -75,7 +82,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityLabel="Try loading Hmmmidea again"
           accessibilityRole="button"
-          onPress={loadHome}
+          onPress={retryHome}
           style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
         >
           <ArrowClockwise color={colors.inkInverse} size={19} weight="bold" />
@@ -113,7 +120,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <HomeGreeting name={name} />
+        <HomeGreeting name={name} prompt={ideaReminderPrompt(prompt)} />
         <VoiceCapturePanel
           capture={capture.capture}
           onCancel={capture.cancel}

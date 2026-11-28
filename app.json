@@ -2,7 +2,7 @@
   "expo": {
     "name": "hmmm",
     "slug": "hmmm",
-    "version": "1.0.0",
+    "version": "2.0.0-beta.1",
     "platforms": [
       "android"
     ],
@@ -55,7 +55,12 @@
             "node_modules/@expo-google-fonts/comic-relief/700Bold/ComicRelief_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-audio",
+      "expo-sharing",
+      "expo-sqlite",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

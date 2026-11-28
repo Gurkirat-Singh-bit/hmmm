@@ -28,6 +28,7 @@ import {
   requireUtc,
   supportedPreferences,
 } from "./store-shared";
+import { listValidationRounds } from "./validation-store";
 export class SqliteExportSnapshotRepository implements ExportSnapshotRepository {
   constructor(private readonly store: SqliteStore) {}
   readNonSecretBundle(exportedAt: string) {
@@ -64,12 +65,13 @@ export class SqliteExportSnapshotRepository implements ExportSnapshotRepository 
         ).map(mapMessage);
         const jobs = (
           await database.getAllAsync<JobRow>(
-            "SELECT * FROM jobs ORDER BY created_at, id",
+            "SELECT * FROM jobs WHERE kind != 'sync-capture' ORDER BY created_at, id",
           )
         ).map(mapJob);
-        const exportedCaptures: ExportCapture[] = captures.map((capture) => {
+        const exportedCaptures: ExportCapture[] = [];
+        for (const capture of captures) {
           const { audio, generation: _generation, ...safeCapture } = capture;
-          return {
+          exportedCaptures.push({
             capture: { ...safeCapture, hasSourceAudio: audio !== null },
             reports: reports.filter(
               (report) => report.captureId === capture.id,
@@ -80,21 +82,24 @@ export class SqliteExportSnapshotRepository implements ExportSnapshotRepository 
             messages: messages.filter(
               (message) => message.captureId === capture.id,
             ),
-          };
-        });
-        const jobHistory: ExportedJobHistory[] = jobs.map((job) => ({
-          id: job.id,
-          captureId: job.captureId,
-          kind: job.kind,
-          revision: job.revision,
-          requestId: job.requestId,
-          status: job.status,
-          attempts: job.attempts,
-          lastError: job.lastError,
-          createdAt: job.createdAt,
-          updatedAt: job.updatedAt,
-          completedAt: job.completedAt,
-        }));
+            validationRounds: await listValidationRounds(database, capture.id),
+          });
+        }
+        const jobHistory: ExportedJobHistory[] = jobs
+          .filter((job) => job.kind !== "sync-capture")
+          .map((job) => ({
+            id: job.id,
+            captureId: job.captureId,
+            kind: job.kind,
+            revision: job.revision,
+            requestId: job.requestId,
+            status: job.status,
+            attempts: job.attempts,
+            lastError: job.lastError,
+            createdAt: job.createdAt,
+            updatedAt: job.updatedAt,
+            completedAt: job.completedAt,
+          }));
         return {
           schemaVersion: 1,
           exportedAt,

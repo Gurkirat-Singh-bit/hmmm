@@ -21,6 +21,12 @@ import type {
   SourceRecord,
 } from "@/features/domain/contracts";
 import { domainError } from "@/features/domain/errors";
+import { safeValidationSourceUrl } from "@/features/storage/stores/validation-store";
+import {
+  evidenceOutcomes,
+  validationDecisions,
+  type ValidationRound,
+} from "@/features/validation/contracts";
 import { getVaultDatabase } from "@/features/vault/vault-runtime";
 
 const EXPORT_DIRECTORY = "hmmmidea-share";
@@ -136,6 +142,7 @@ export function buildIdeaPdfHtml({
   capture,
   report,
   sources,
+  validationRounds = [],
 }: Omit<PdfExportRequest, "format">) {
   const sourcesById = new Map(
     sources
@@ -159,6 +166,23 @@ export function buildIdeaPdfHtml({
         .join("")}</ul>`
     : '<p class="empty">No evidence recorded.</p>';
   const allSources = [...sourcesById.values()];
+  const validation = validationRounds
+    .map(({ round, plan, result }) => {
+      const link = safeValidationSourceUrl(result?.sourceUrl ?? null);
+      return `<h3>Test ${html(round)}</h3>
+      <p><strong>Assumption</strong> ${html(plan.assumption)}</p>
+      <p><strong>Check</strong> ${html(plan.check)}</p>
+      <p><strong>Criteria</strong> ${html(plan.criteria)}</p>
+      ${
+        result
+          ? `<p>${html(evidenceOutcomes[result.outcome])} · ${html(validationDecisions[result.decision])}</p>
+        ${result.observation ? `<p>${html(result.observation)}</p>` : ""}
+        ${link ? `<p><a class="citation" href="${html(link)}">Open source</a></p>` : ""}
+        ${result.note ? `<p>${html(result.note)}</p>` : ""}`
+          : "<p>Still untested</p>"
+      }`;
+    })
+    .join("");
 
   return `<!doctype html>
 <html lang="en">
@@ -197,6 +221,7 @@ export function buildIdeaPdfHtml({
   ${textList(report.content.risks)}
   <h2>Next move</h2>
   <p>${html(report.content.nextMove)}</p>
+  ${validation ? `<h2>Validation history</h2>${validation}` : ""}
   ${report.content.verdict ? `<h2>Verdict</h2><p>${html(report.content.verdict)}</p>` : ""}
   <h2>Original words</h2>
   <p>${html(capture.transcript?.text ?? "No transcript was recorded.")}</p>
@@ -233,6 +258,15 @@ function sanitizeNonSecretBundle(
         const url = sanitizeCitationUrl(source.url, source.domain);
         return url ? [{ ...source, url }] : [];
       }),
+      validationRounds: exportCapture.validationRounds.map((round) => ({
+        ...round,
+        result: round.result
+          ? {
+              ...round.result,
+              sourceUrl: safeValidationSourceUrl(round.result.sourceUrl),
+            }
+          : null,
+      })),
     })),
   };
 }
@@ -312,12 +346,14 @@ export async function shareIdeaPdfExport(
   capture: CaptureRecord,
   report: ReportRecord,
   sources: readonly SourceRecord[],
+  validationRounds?: readonly ValidationRound[],
 ) {
   const artifact = await createExportArtifact({
     format: "pdf",
     capture,
     report,
     sources,
+    validationRounds,
   });
   await shareExportArtifact(artifact);
   return artifact;

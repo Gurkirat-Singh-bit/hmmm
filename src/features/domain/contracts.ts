@@ -5,6 +5,8 @@
  * @license MIT
  */
 
+import type { ValidationRound } from "../validation/contracts";
+
 export type IsoTimestamp = string;
 export type DataGeneration = number;
 export type CaptureId = string;
@@ -23,6 +25,7 @@ export type AppOperation =
   | "database"
   | "file-cleanup"
   | "export"
+  | "github-backup"
   | "notification"
   | "provider-configuration";
 
@@ -54,6 +57,7 @@ export type NormalizedError = Readonly<{
   occurredAt: IsoTimestamp;
   providerId: string | null;
   statusCode: number | null;
+  retryAt?: IsoTimestamp;
 }>;
 
 export type TranscriptPhase = "provisional" | "final";
@@ -239,6 +243,8 @@ export type NotificationPreferences = Readonly<{
   enabled: boolean;
   reportReady: boolean;
   processingFailed: boolean;
+  /** Local hour for a daily prompt. Older records and null keep reminders off. */
+  ideaReminderHour?: number | null;
 }>;
 
 export type ResearchConsent = Readonly<{
@@ -271,7 +277,7 @@ export type AppPreferencesRecord = Readonly<{
   updatedAt: IsoTimestamp;
 }>;
 
-export type CredentialKind = "speech" | "ai" | "search";
+export type CredentialKind = "speech" | "ai" | "search" | "github";
 export type CredentialVersion = string;
 
 export type ActiveCredential = Readonly<{
@@ -390,6 +396,7 @@ export type ExportCapture = Readonly<{
   reports: readonly ReportRecord[];
   sources: readonly SourceRecord[];
   messages: readonly MessageRecord[];
+  validationRounds: readonly ValidationRound[];
 }>;
 
 /** Dedicated safe DTOs exclude credentials, audio paths/bytes, temp drafts, cleanup, and tombstones. */
@@ -408,6 +415,7 @@ export type ExportRequest =
       capture: CaptureRecord;
       report: ReportRecord;
       sources: readonly SourceRecord[];
+      validationRounds?: readonly ValidationRound[];
     }>;
 
 export type ExportArtifact = Readonly<{
@@ -491,11 +499,13 @@ export type LocalDataChange = Readonly<{
     | "recording-drafts"
     | "captures"
     | "reports"
+    | "validation-rounds"
     | "sources"
     | "messages"
     | "discussion-drafts"
     | "jobs"
-    | "preferences";
+    | "preferences"
+    | "backup-preferences";
 }>;
 
 export interface LocalSubscriptionPort {

@@ -27,6 +27,7 @@ import type {
   ReportJobPayload,
   TranscriptionJobPayload,
 } from "./contracts";
+import { runResearch } from "../provider/research";
 import { reportJob } from "./triggers";
 
 export type ProcessingHandlerDependencies = Readonly<{
@@ -244,59 +245,18 @@ export function createReportHandler(
             job.generation,
           );
         }
-        if (preferences.researchSource.kind === "ai-native") {
-          if (
-            !provider.descriptor.capabilities["ai.research-with-citations"] ||
-            !provider.research
-          ) {
-            throw domainError(
-              "unsupported",
-              "research",
-              "This AI provider cannot perform native cited research. Choose SerpApi or a supported AI model.",
-            );
-          }
-          research = await provider.research(context, {
-            requestId: `${job.requestId}:research`,
+        research = await runResearch(
+          { providers: dependencies.providers, secrets: dependencies.secrets },
+          preferences,
+          context,
+          provider,
+          {
+            requestId: job.requestId,
             captureId: job.captureId,
             transcript: capture!.transcript!.text,
             languageTag: preferences.languageTag,
-          });
-        } else {
-          const source = preferences.researchSource;
-          const searchProvider = dependencies.providers.getSearch(
-            source.providerId,
-          );
-          if (!searchProvider) {
-            throw domainError(
-              "unsupported",
-              "research",
-              "The selected external search provider is not supported.",
-            );
-          }
-          const searchCredential =
-            await dependencies.secrets.readActive("search");
-          if (!searchCredential?.secret.trim()) {
-            throw domainError(
-              "configuration-missing",
-              "research",
-              "Add a SerpApi key in Research settings before generating a researched report.",
-            );
-          }
-          const query = await provider.planResearchQuery(context, {
-            requestId: `${job.requestId}:research:plan`,
-            captureId: job.captureId,
-            transcript: capture!.transcript!.text,
-            languageTag: preferences.languageTag,
-          });
-          research = await searchProvider.search(
-            { apiKey: searchCredential.secret },
-            {
-              requestId: `${job.requestId}:research:search`,
-              query,
-              engine: source.engine,
-            },
-          );
-        }
+          },
+        );
       } else if (!isProvisional) {
         await dependencies.repositories.captures.setProcessingState(
           job.captureId,
@@ -382,6 +342,7 @@ export function createTerminalFailureHandler(
 ) {
   const now = dependencies.now ?? (() => new Date());
   return async (job: JobRecord, error: NormalizedError) => {
+    if (job.kind === "sync-capture") return;
     const failedAt = now().toISOString();
     try {
       const capture = await dependencies.repositories.captures.get(

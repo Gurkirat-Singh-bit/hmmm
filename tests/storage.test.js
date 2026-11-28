@@ -154,6 +154,90 @@ async function commitCapture() {
 }
 
 describe("SQLite repositories", () => {
+  test("keeps one open validation test, preserves results for the next round, and cascades deletion", async () => {
+    const { capture } = await commitCapture();
+    const validation = repositories.validation;
+    const plan = {
+      assumption: "Clients need an account to approve a version.",
+      check: "Read the approval workflow documentation.",
+      criteria: "An account-free workflow would challenge the claim.",
+    };
+    const [first, duplicate] = await Promise.allSettled([
+      validation.start(capture, plan),
+      validation.start(capture, plan),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(duplicate.status).toBe("rejected");
+    const result = {
+      observation: "External reviewers can approve without an account.",
+      sourceUrl: "https://example.com/review#approvals",
+      outcome: "challenges",
+      decision: "revise",
+      note: "Look at workshops that lack a shared review workflow.",
+    };
+    for (const sourceUrl of [
+      "https://example.com/?token=secret",
+      "https://example.com/#access_token=secret",
+      "https://example.com/#/review?access%5Ftoken=secret",
+    ]) {
+      await expect(
+        validation.finish(capture, 1, { ...result, sourceUrl }),
+      ).rejects.toThrow("without credentials");
+    }
+    await expect(
+      validation.finish(capture, 1, { ...result, note: "" }),
+    ).rejects.toThrow("what you would change");
+    await validation.finish(capture, 1, result);
+    await expect(validation.finish(capture, 1, result)).rejects.toThrow(
+      "already been closed",
+    );
+    await validation.start(capture, {
+      ...plan,
+      assumption: "Workshops rely on email approval.",
+    });
+    const rounds = await validation.list(capture.id);
+    expect(rounds.map(({ round, result }) => [round, result])).toEqual([
+      [1, result],
+      [2, null],
+    ]);
+    expect(rounds[0].plan).toEqual(plan);
+    const exported = await repositories.exports.readNonSecretBundle(now);
+    expect(exported.captures[0].validationRounds).toEqual(rounds);
+    await repositories.deletions.stage({
+      operationId: "validation-delete",
+      target: { kind: "capture", captureId: capture.id },
+      requestedAt: now,
+    });
+    expect(await validation.list(capture.id)).toEqual([]);
+    await expect(validation.start(capture, plan)).rejects.toThrow(
+      "no longer available",
+    );
+  });
+
+  test("closes an untested round without inventing an observation and permits another round", async () => {
+    const { capture } = await commitCapture();
+    const validation = repositories.validation;
+    const plan = {
+      assumption: "Reviewers can test the prototype.",
+      check: "Invite reviewers.",
+      criteria: "Two reviewers accept.",
+    };
+    await validation.start(capture, plan);
+    const result = {
+      observation: "",
+      sourceUrl: null,
+      outcome: "untested",
+      decision: "park",
+      note: "",
+    };
+    await expect(
+      validation.finish(capture, 1, { ...result, outcome: "challenges" }),
+    ).rejects.toThrow("an observation");
+    await validation.finish(capture, 1, result);
+    expect((await validation.list(capture.id))[0].result).toEqual(result);
+    expect((await validation.start(capture, plan)).round).toBe(2);
+  });
+
   test("commits capture and job atomically and keeps enqueue idempotent", async () => {
     const { job } = await commitCapture();
     expect(await repositories.recordingDrafts.get("capture-1")).toBeNull();
@@ -311,6 +395,7 @@ describe("SQLite repositories", () => {
     await repositories.preferences.save({
       ...preferences,
       displayName: "Local user",
+      notifications: { ...preferences.notifications, ideaReminderHour: 19 },
       speechProvider: {
         providerId: "openai",
         model: "whisper-1",
@@ -328,11 +413,46 @@ describe("SQLite repositories", () => {
     const bundle = await repositories.exports.readNonSecretBundle(now);
     expect(JSON.stringify(bundle)).not.toContain("must-not-export");
     expect(bundle.preferences.speechProvider.providerId).toBe("openai");
+    expect(bundle.preferences.notifications.ideaReminderHour).toBe(19);
     expect(bundle.preferences.researchSource).toEqual({
       kind: "external",
       providerId: "serpapi",
       engine: "google",
     });
+  });
+
+  test("keeps the reminder preference after deleting ideas and clears it on full reset", async () => {
+    const preferences = await repositories.preferences.get();
+    expect(preferences.notifications.ideaReminderHour).toBeUndefined();
+    const notifications = {
+      enabled: true,
+      reportReady: true,
+      processingFailed: false,
+      ideaReminderHour: 13,
+    };
+    await repositories.preferences.save({
+      ...preferences,
+      notifications,
+      updatedAt: now,
+    });
+
+    await repositories.deletions.stage({
+      operationId: "delete-ideas",
+      target: { kind: "all-ideas" },
+      requestedAt: now,
+    });
+    expect((await repositories.preferences.get()).notifications).toEqual(
+      notifications,
+    );
+
+    await repositories.deletions.stage({
+      operationId: "reset-app",
+      target: { kind: "full-reset" },
+      requestedAt: now,
+    });
+    expect((await repositories.preferences.get()).notifications).toEqual(
+      preferences.notifications,
+    );
   });
 
   test("backfills legacy preferences to AI-native research", async () => {

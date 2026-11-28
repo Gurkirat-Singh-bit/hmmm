@@ -14,6 +14,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -50,7 +51,7 @@ export function IdeaDiscussion({
   sending: boolean;
 }) {
   const router = useRouter();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const lastMessage = data.messages.at(-1);
   const nearBottomRef = useRef(false);
   const contentHeightRef = useRef(0);

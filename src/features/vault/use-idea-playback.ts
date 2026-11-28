@@ -35,13 +35,19 @@ export function useIdeaPlayback(audio: AudioAsset | null) {
     if (current) void current.dispose();
   }, []);
 
-  useEffect(() => {
-    dispose();
-    stateRef.current = "idle";
+  const [previousAudio, setPreviousAudio] = useState(audio);
+  // Reset the transport while rendering whenever the retained audio changes.
+  if (previousAudio !== audio) {
+    setPreviousAudio(audio);
     setState("idle");
     setPositionMs(0);
     setDurationMs(audio?.durationMs ?? 0);
     setError(null);
+  }
+
+  useEffect(() => {
+    dispose();
+    stateRef.current = "idle";
     return dispose;
   }, [audio?.durationMs, audio?.uri, dispose]);
 

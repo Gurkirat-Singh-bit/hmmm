@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,14 +22,10 @@ export default function VaultScreen() {
   const [deleteArmedId, setDeleteArmedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (
-      deleteArmedId &&
-      !vault.captures.some((capture) => capture.id === deleteArmedId)
-    )
-      setDeleteArmedId(null);
-  }, [deleteArmedId, vault.captures]);
+  // An armed delete whose capture no longer exists is treated as disarmed.
+  const armedId = vault.captures.some((capture) => capture.id === deleteArmedId)
+    ? deleteArmedId
+    : null;
   const remove = async (capture: (typeof vault.captures)[number]) => {
     setDeletingId(capture.id);
     setNotice(null);
@@ -83,7 +79,7 @@ export default function VaultScreen() {
         {!vault.loading && !vault.error && vault.captures.length ? (
           <IdeaVaultList
             captures={vault.captures}
-            deleteArmedId={deleteArmedId}
+            deleteArmedId={armedId}
             deletingId={deletingId}
             onDelete={(capture) => void remove(capture)}
             onDeleteIntent={setDeleteArmedId}

@@ -10,7 +10,7 @@ import {
   ArrowUpRightIcon as ArrowUpRight,
   TrashIcon as Trash,
 } from "phosphor-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, onboardingFonts, radii } from "@/constants/theme";
 import type { CaptureRecord } from "@/features/domain/contracts";
@@ -36,13 +36,10 @@ export function RecentIdeasPreview({
   const recentIdeas = ideas.slice(0, 3);
   const [deleteArmedId, setDeleteArmedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  useEffect(() => {
-    if (
-      deleteArmedId &&
-      !ideas.slice(0, 3).some((idea) => idea.id === deleteArmedId)
-    )
-      setDeleteArmedId(null);
-  }, [deleteArmedId, ideas]);
+  // An armed delete whose row no longer exists is treated as disarmed.
+  const armedId = recentIdeas.some((idea) => idea.id === deleteArmedId)
+    ? deleteArmedId
+    : null;
   const remove = async (idea: CaptureRecord) => {
     setDeletingId(idea.id);
     try {
@@ -72,7 +69,7 @@ export function RecentIdeasPreview({
       <View style={styles.list}>
         {recentIdeas.length ? (
           recentIdeas.map((idea, index) => {
-            const deleteArmed = deleteArmedId === idea.id;
+            const deleteArmed = armedId === idea.id;
             const title = ideaTitle(idea);
             const backgroundColor = deleteArmed
               ? colors.dangerSoft

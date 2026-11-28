@@ -28,7 +28,7 @@ export function VaultBulkActions({
   const confirmDelete = () =>
     Alert.alert(
       count === 1 ? "Delete this idea?" : `Delete ${count} ideas?`,
-      "Their reports, discussions, queued work, and retained audio will be removed from this device.",
+      "Their reports, discussions, queued work, and retained audio will be removed from this device. Connected GitHub backups will be removed from the current branch and can still be recovered from Git history.",
       [
         { text: "Keep", style: "cancel" },
         {

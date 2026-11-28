@@ -16,6 +16,7 @@ import type {
 } from "@/features/domain/contracts";
 import { normalizeError } from "@/features/domain/errors";
 import type { JobRecord } from "@/features/jobs/contracts";
+import type { ValidationRound } from "@/features/validation/contracts";
 
 import { getVaultDatabase } from "./vault-runtime";
 
@@ -27,6 +28,7 @@ export type IdeaDetailState = Readonly<{
     revisions: readonly ReportRecord[];
     sources: readonly SourceRecord[];
     jobs: readonly JobRecord[];
+    validationRounds: readonly ValidationRound[];
     isProvisional: boolean;
   }> | null;
   error: NormalizedError | null;
@@ -35,19 +37,23 @@ export function useIdeaDetail(
   captureId: string | undefined,
   selectedRevision: ReportRevision | null,
 ) {
-  const [state, setState] = useState<IdeaDetailState>({
-    loading: true,
+  const [state, setState] = useState<IdeaDetailState>(() => ({
+    loading: Boolean(captureId),
     data: null,
     error: null,
-  });
+  }));
   const [refreshToken, setRefreshToken] = useState(0);
+  const [previousCaptureId, setPreviousCaptureId] = useState(captureId);
   const refresh = useCallback(() => setRefreshToken((token) => token + 1), []);
 
+  // Reset the detail while rendering whenever the requested capture changes.
+  if (previousCaptureId !== captureId) {
+    setPreviousCaptureId(captureId);
+    setState({ loading: Boolean(captureId), data: null, error: null });
+  }
+
   useEffect(() => {
-    if (!captureId) {
-      setState({ loading: false, data: null, error: null });
-      return;
-    }
+    if (!captureId) return;
     let active = true;
     let unsubscribe: (() => void) | null = null;
     const load = async () => {
@@ -58,12 +64,14 @@ export function useIdeaDetail(
           if (active) setState({ loading: false, data: null, error: null });
           return;
         }
-        const [activeReport, provisional, revisions, jobs] = await Promise.all([
-          database.repositories.reports.getActive(captureId),
-          database.repositories.reports.getLatestProvisional(captureId),
-          database.repositories.reports.listRevisions(captureId),
-          database.repositories.jobs.listForCapture(captureId),
-        ]);
+        const [activeReport, provisional, revisions, jobs, validationRounds] =
+          await Promise.all([
+            database.repositories.reports.getActive(captureId),
+            database.repositories.reports.getLatestProvisional(captureId),
+            database.repositories.reports.listRevisions(captureId),
+            database.repositories.jobs.listForCapture(captureId),
+            database.repositories.validation.list(captureId),
+          ]);
         const report =
           selectedRevision === null
             ? (activeReport ?? provisional)
@@ -86,6 +94,7 @@ export function useIdeaDetail(
               revisions,
               sources,
               jobs,
+              validationRounds,
               isProvisional: report?.phase === "provisional",
             },
             error: null,
@@ -106,6 +115,7 @@ export function useIdeaDetail(
           if (
             change.table === "captures" ||
             change.table === "reports" ||
+            change.table === "validation-rounds" ||
             change.table === "sources" ||
             change.table === "jobs"
           )

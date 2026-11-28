@@ -72,16 +72,29 @@ export function useModelCatalog(
     [apiKey, endpoint, kind, needsKey, provider],
   );
 
-  useEffect(() => {
+  const [catalogAnchor, setCatalogAnchor] = useState({
+    apiKey,
+    endpoint,
+    kind,
+    provider,
+  });
+  // Reset the catalog while rendering whenever the provider inputs change, so
+  // stale models never linger while a new catalog is being fetched.
+  if (
+    catalogAnchor.apiKey !== apiKey ||
+    catalogAnchor.endpoint !== endpoint ||
+    catalogAnchor.kind !== kind ||
+    catalogAnchor.provider !== provider
+  ) {
+    setCatalogAnchor({ apiKey, endpoint, kind, provider });
     setModels(cachedModels(kind, provider));
     setLoading(false);
-    const canLoad = canRefresh;
-    if (!canLoad) {
-      setError(null);
-      requestId.current += 1;
-      return;
-    }
     setError(null);
+  }
+
+  useEffect(() => {
+    requestId.current += 1;
+    if (!canRefresh) return;
     const timer = setTimeout(() => void load(), 450);
     return () => {
       clearTimeout(timer);
