@@ -1,20 +1,17 @@
-## Instruction File
+# Hmmmidea repository instructions
 
-> make sure whatever coding agent is reading is make sure to follow this properly , cuz that the main rule cum instruction of the project.
+Hmmmidea is a local-first Android app built with Expo. It opens into a voice recorder with pause, resume, supported live transcription, and recent captures. Local jobs turn a saved recording into a transcript and report. Users can find ideas in the Vault, review or edit the report, discuss it with their selected AI provider, and share it.
 
-Hmmmidea is a local-first, voice-first Expo mobile app for capturing ideas before they disappear. The home experience opens directly into a low-friction recorder with live transcription, pause/resume controls, and the three latest captures. After a recording is saved, durable on-device jobs transcribe and structure it into an idea report that can be searched in the Vault, reviewed by section, discussed with an AI provider, and shared as a document.
+SQLite stores the vault and job state. App storage holds retained audio, and Android protected storage holds provider credentials. The app calls configured speech, AI, and search services directly for their respective tasks. GitHub Backup is optional. A Hmmmidea account or application backend is unnecessary.
 
-The app has six product areas: Capture (the hero/home screen), Vault, Onboarding, Settings, Idea Detail, and Discuss. User content stays on the device: SQLite stores structured records and job state, the app filesystem stores optional source audio, and the OS keychain/keystore stores user-supplied provider credentials. Remote speech and AI services are called directly only for transcription, research, report generation, and discussion. There is no required Hmmmidea account or application backend in the initial architecture.
+Use [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for product and technical boundaries. Use [docs/Design.md](docs/Design.md) as the visual source of truth. The owner's product map defines the intended screens. The migrated prototype at `/home/khvalin/Desktop/Code`, when available, can help explain earlier behavior. Check any ideas from that prototype against the product map, this repository, and the design guide before reusing them.
 
-`/home/khvalin/Desktop/Code` is a migrated, vibe-coded prototype. Use it to understand product behavior and possible technical approaches, but do not copy it blindly or treat its code or visual design as production truth. The product map supplied by the owner defines the intended screens and features, `docs/Design.md` is the visual source of truth, and `docs/ARCHITECTURE.md` defines the product and technical boundaries for this repository.
+## Working in the repository
 
-### Do 's and Do'nt
-1. dont use npm , npx or node , we use bun which is the source of truth for managing the packages running everything and all.
-2. make sure to dont add the depenedecy by ur own , by writing in the files, use bun add for that
-3. make sure to follow the current file strcutre make sure to dont fuck it dont add unessary shit files ,in the root or anywhere
-4. make sure u follow modern coding scheme like dont hardcoding the constant in the main file , create the clear sepration between something , like frontend and internal functions
-5. there's a Design.md in the /docs get that and use it that the soruce of the truth of the desgining shit
-6. make sure to dont use react icon or lucid icon those are the ugliest icon according to me , use phosprus icon .
-7. make sure whatever u generated end to end  add 404 page or other page dont left them to have error
-8. use expo tools and external library but whatever u add ask urself do we need it or not.
-9. and mostllikey the dev server mostlikely running in the background
+1. Use Bun for package management and project commands. Use `bun add` to change dependencies. Avoid npm, npx, direct Node invocations, and manual dependency edits.
+2. Follow the existing directory structure. Keep screens, feature logic, and configuration separate. Put shared constants in their own modules.
+3. Follow the design guide and use Phosphor icons.
+4. Handle loading, empty results, errors, denied permissions, and missing records. Keep the not-found path usable.
+5. Prefer Expo or the existing implementation when it can do the job. Add a package only when the feature needs it.
+6. Check whether the development server is already running before starting another.
+7. Follow [docs/CONVENTIONS.md](docs/CONVENTIONS.md) for TypeScript, file headers, and checks.
