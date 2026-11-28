@@ -55,7 +55,12 @@
             "node_modules/@expo-google-fonts/comic-relief/700Bold/ComicRelief_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-audio",
+      "expo-sharing",
+      "expo-sqlite",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
