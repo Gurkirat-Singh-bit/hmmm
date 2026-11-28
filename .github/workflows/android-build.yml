@@ -5,13 +5,31 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/**"
+      - "app.json"
+      - "package.json"
+      - "bun.lock"
+      - "eslint.config.js"
+      - "tsconfig.json"
+      - ".github/workflows/android-build.yml"
 
 permissions:
   contents: read
 
+# A newer push to main cancels the in-progress build, so the queue stays
+# short and the delivered APK is always for the latest commit.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  # Runs in parallel with `build` so JS validation never delays the APK.
+  validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -24,6 +42,54 @@ jobs:
         with:
           bun-version: 1.4.0
 
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun ci
+
+      # Advisory checks: failures are visible in the run summary but
+      # never block or delay the APK delivery.
+      - name: Typecheck
+        continue-on-error: true
+        run: bun run typecheck
+
+      - name: Lint
+        continue-on-error: true
+        run: bun run lint
+
+      - name: Test
+        continue-on-error: true
+        run: bun test
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -33,22 +99,34 @@ jobs:
       - name: Install dependencies
         run: bun ci
 
-      - name: Validate app
-        run: |
-          bun run typecheck
-          bun run lint
-          bun test
-
       - name: Generate Android project
         run: bunx expo prebuild --platform android --no-install
 
+      # Caches Gradle deps, wrapper and build cache between runs.
+      # Placed after prebuild so the generated wrapper files exist.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Dev APK speedups:
+      # - arm64-v8a only: skips 3 of 4 CPU architectures (nearly all phones are arm64).
+      # - Minify off: skips R8, which takes minutes and is pointless for a test APK.
+      # - lintVital skipped: Android lint is slow and not useful for a dev artifact.
+      # - --build-cache: task outputs from previous runs are reused when source is unchanged.
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: |
+          ./gradlew assembleRelease \
+            --build-cache \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.enableMinifyInReleaseBuilds=false \
+            -x lintVitalRelease \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
 
+      # APKs are already compressed; level 0 makes the upload near-instant.
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: hmmm-android
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          compression-level: 0

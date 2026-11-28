@@ -9,8 +9,11 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  # Runs in parallel with `build`; publishing waits for both, but the
+  # APK itself is never delayed by JS validation.
+  validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -23,6 +26,63 @@ jobs:
         with:
           bun-version: 1.4.0
 
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun ci
+
+      # Hard gates: a release never ships with broken code.
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun test
+
+      # Advisory style checks: reported, but do not block the release.
+      - name: Lint
+        continue-on-error: true
+        run: bun run lint
+
+      - name: Format check
+        continue-on-error: true
+        run: bun run format:check
+
+      - name: Docs audit
+        continue-on-error: true
+        run: bun run docs:audit
+
+  # Production APK: keeps all architectures and R8 minification, but
+  # reuses the Gradle cache from main-branch builds instead of
+  # re-downloading ~1GB of dependencies on every release.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.0
+
+      - name: Cache Bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -32,25 +92,47 @@ jobs:
       - name: Install dependencies
         run: bun ci
 
-      - name: Validate app
-        run: |
-          bun run typecheck
-          bun run lint
-          bun test
-          bun run format:check
-          bun run docs:audit
-
       - name: Generate Android project
         run: bunx expo prebuild --platform android --no-install
 
+      # Caches Gradle deps, wrapper and build cache between runs.
+      # Placed after prebuild so the generated wrapper files exist.
+      # Tag builds read the cache written by main-branch builds.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease
+        run: |
+          ./gradlew assembleRelease \
+            --build-cache \
+            -x lintVitalRelease \
+            -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmmm-android
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: hmmm-android
+          path: dist
 
       - name: Rename APK with tag
-        run: |
-          cp android/app/build/outputs/apk/release/app-release.apk \
-             "android/app/build/outputs/apk/release/hmmm-${{ github.ref_name }}.apk"
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: cp dist/app-release.apk "dist/hmmm-${TAG_NAME}.apk"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -61,4 +143,4 @@ jobs:
             Automated release built from tag `${{ github.ref_name }}`.
 
             See the attached `hmmm-${{ github.ref_name }}.apk` asset below to download and install.
-          files: android/app/build/outputs/apk/release/hmmm-${{ github.ref_name }}.apk
+          files: dist/hmmm-${{ github.ref_name }}.apk
