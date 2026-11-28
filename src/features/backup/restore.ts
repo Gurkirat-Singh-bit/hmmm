@@ -312,27 +312,25 @@ export class BackupRestore {
         if (!idea) continue;
         const sourceId = idea.capture.id;
         if (!matchesIdeaPath(path, sourceId)) invalid();
+        if (ideaId && sourceId !== ideaId) continue;
         const targetId = await this.store.read(async (database) => {
-          if (
-            await database.getFirstAsync(
-              "SELECT id FROM captures WHERE id = ?",
-              [sourceId],
-            )
-          )
-            return null;
-          const tombstone = await database.getFirstAsync(
-            "SELECT 1 FROM deletion_tombstones WHERE target_kind = 'capture' AND capture_id = ?",
-            [sourceId],
-          );
-          if (!tombstone) return sourceId;
-          // Keep tombstones intact and make repeated restores of the same deleted ID idempotent.
-          const restored = `restored-${sourceId.slice(0, 119)}`;
-          return (await database.getFirstAsync(
-            "SELECT id FROM captures WHERE id = ?",
-            [restored],
-          ))
-            ? null
-            : restored;
+          let candidate = sourceId;
+          for (let copy = 1; ; copy += 1) {
+            const state = await database.getFirstAsync<{
+              present: number;
+              deleted: number;
+            }>(
+              `SELECT EXISTS (SELECT 1 FROM captures WHERE id = ?) AS present,
+                      EXISTS (SELECT 1 FROM deletion_tombstones
+                        WHERE target_kind = 'capture' AND capture_id = ?) AS deleted`,
+              [candidate, candidate],
+            );
+            if (state?.present) return null;
+            if (!state?.deleted) return candidate;
+            // Use a new local identity each time a recovered copy has also been deleted.
+            const prefix = copy === 1 ? "restored-" : `restored-${copy}-`;
+            candidate = prefix + sourceId.slice(0, 128 - prefix.length);
+          }
         });
         if (!targetId) {
           result.existing++;

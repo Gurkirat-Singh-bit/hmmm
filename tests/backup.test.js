@@ -397,6 +397,12 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
   const client = new GitHubClient(token, fixture.fetch);
   const backup = new BackupStore(store);
   const jobs = new SqliteJobRepository(store);
+  const foreignPath = "ideas/0000-foreign-capture-one.md";
+  const files = new Map(fixture.files);
+  files.set(foreignPath, fixture.blob(encodeText("Unrelated Markdown")));
+  fixture.head = fixture.commit(fixture.tree(files), "Unrelated idea file", [
+    fixture.head,
+  ]);
   let audioReads = 0;
   const sync = new BackupSynchronizer(backup, {
     fingerprint: async () => "unchanged-audio",
@@ -426,9 +432,8 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
     await run();
     expect(fixture.writes.map(({ method }) => method)).toEqual(["PATCH"]);
     expect(fixture.files.has("unrelated.txt")).toBe(true);
-    const path = [...fixture.files.keys()].find((path) =>
-      path.endsWith("capture-one.md"),
-    );
+    const path = "ideas/2026-01-01-a-real-idea-capture-one.md";
+    expect(fixture.snapshot(foreignPath)).toBe("Unrelated Markdown");
     expect(fixture.snapshot(path)).toContain("https://example.com/evidence");
     expect(fixture.snapshot(path)).not.toContain("file:///private");
     expect(fixture.snapshot(path)).toContain("Keep the original words 🙂");
@@ -540,6 +545,33 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
       }),
     ).toEqual({ restored: 0, existing: 1, invalid: 0 });
     expect(await restore.restore(client, activeRepo)).toEqual({
+      restored: 0,
+      existing: 1,
+      invalid: 0,
+    });
+    db.query(
+      `INSERT INTO deletion_tombstones (operation_id, target_kind, capture_id, secure_data, created_at)
+      VALUES ('delete-recovered-copy', 'capture', 'restored-capture-one', 'not-applicable', ?)`,
+    ).run(now);
+    db.query("DELETE FROM captures WHERE id = 'restored-capture-one'").run();
+    expect(
+      await restore.restore(client, activeRepo, {
+        commit: historical,
+        ideaId: "one",
+      }),
+    ).toEqual({ restored: 0, existing: 0, invalid: 0 });
+    const deletedIdea = { commit: historical, ideaId: "capture-one" };
+    expect(await restore.restore(client, activeRepo, deletedIdea)).toEqual({
+      restored: 1,
+      existing: 0,
+      invalid: 0,
+    });
+    expect(
+      db
+        .query("SELECT id FROM captures WHERE id = 'restored-2-capture-one'")
+        .get(),
+    ).toEqual({ id: "restored-2-capture-one" });
+    expect(await restore.restore(client, activeRepo, deletedIdea)).toEqual({
       restored: 0,
       existing: 1,
       invalid: 0,

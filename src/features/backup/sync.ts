@@ -22,10 +22,11 @@ import type {
   RemoteChange,
   RemoteTree,
 } from "./contracts";
-import { encodeText } from "./encoding";
+import { decodeText, encodeText } from "./encoding";
 import {
   ideaPath,
   matchesIdeaPath,
+  readMetadata,
   renderIdea,
   renderThread,
   type BackupSnapshot,
@@ -104,7 +105,8 @@ export class BackupSynchronizer {
     if (!snapshot) return; // A local delete cancelled this event.
     // Existing locations are reused even after reconnecting on another device.
     const base = state ? null : await client.getTree(repo);
-    const location = state ?? (await this.location(repo, snapshot, base!));
+    const location =
+      state ?? (await this.location(client, repo, snapshot, base!));
     if (location.deleted) return;
     const revision = snapshot.capture.activeReportRevision ?? 0;
     const message = `sync: ${snapshot.capture.id} r${revision}`;
@@ -168,7 +170,7 @@ export class BackupSynchronizer {
       for (const snapshot of captures) {
         const id = snapshot.capture.id;
         const state =
-          states.get(id) ?? (await this.location(repo, snapshot, base));
+          states.get(id) ?? (await this.location(client, repo, snapshot, base));
         if (state.deleted) continue;
         const files = this.markdownFiles(repo, snapshot, state);
         const shas = new Map<string, string | null>();
@@ -229,20 +231,34 @@ export class BackupSynchronizer {
     }
   }
 
-  private location(
+  private async location(
+    client: BackupClientPort,
     repo: BackupConnection,
     snapshot: BackupSnapshot,
     base: RemoteTree,
   ) {
     const { capture } = snapshot;
-    const existing = [...base.files.keys()].find((path) =>
-      matchesIdeaPath(path, capture.id),
-    );
-    return this.store.reservePath(
-      repo.id,
-      capture.id,
-      existing ?? ideaPath(capture),
-    );
+    for (const [path, sha] of base.files) {
+      if (!matchesIdeaPath(path, capture.id)) continue;
+      const blob = await client.getBlob(repo, sha);
+      try {
+        const metadata = readMetadata(decodeText(blob), "idea") as {
+          capture?: { id?: unknown };
+        } | null;
+        if (metadata?.capture?.id !== capture.id) continue;
+      } catch {
+        continue;
+      }
+      return this.store.reservePath(repo.id, capture.id, path);
+    }
+    const path = ideaPath(capture);
+    if (base.files.has(path))
+      throw domainError(
+        "conflict",
+        "github-backup",
+        "Another file already uses this idea’s backup path.",
+      );
+    return this.store.reservePath(repo.id, capture.id, path);
   }
 
   private markdownFiles(
