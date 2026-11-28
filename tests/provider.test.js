@@ -23,6 +23,8 @@ const {
   DEFAULT_REPORT_SYSTEM_PROMPT,
   normalizeReportSystemPrompt,
   reportSystemPrompt,
+  researchPrompt,
+  researchQueryPrompt,
 } = await import("../src/features/provider/llm/prompts");
 const {
   normalizeCitations,
@@ -35,6 +37,22 @@ const { parseSerpApiResults, requireActiveSerpApiAccount } =
 const { normalizeCustomEndpoint, providerBaseUrl, providerHeaders } =
   await import("../src/features/provider/transport");
 describe("provider protocols", () => {
+  test("focuses validation research on the selected claim without forwarding the full transcript", () => {
+    const request = {
+      targetClaim: "Guest reviewers need an account to approve a document.",
+      transcript: "Private details from the rest of the capture.",
+      languageTag: "en",
+    };
+    for (const prompt of [
+      researchPrompt(request),
+      researchQueryPrompt(request),
+    ]) {
+      expect(prompt).toContain(request.targetClaim);
+      expect(prompt).not.toContain(request.transcript);
+    }
+    expect(researchPrompt(request)).toContain("directly test or contradict");
+  });
+
   test("selects supported capabilities", () => {
     expect(isSpeechProviderId("deepgram")).toBe(true);
     expect(isAiProviderId("claude")).toBe(true);
@@ -208,6 +226,7 @@ describe("bounded response parsing", () => {
       organic_results,
     });
     expect(result.findings).toHaveLength(6);
+    expect(result.findings[0].origin).toBe("search-preview");
     expect(result.sources).toHaveLength(5);
     expect(
       result.sources.every((source) => source.url.startsWith("https://")),

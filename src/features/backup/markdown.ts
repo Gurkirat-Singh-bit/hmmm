@@ -12,6 +12,11 @@ import type {
   ReportRecord,
   SourceRecord,
 } from "../domain/contracts";
+import {
+  evidenceOutcomes,
+  validationDecisions,
+  type ValidationRound,
+} from "../validation/contracts";
 import { CAPTURE_BACKUP_ID, IDEA_PATH } from "./config";
 import { decodeText, encodeText } from "./encoding";
 
@@ -20,6 +25,7 @@ export type BackupSnapshot = Readonly<{
   reports: readonly ReportRecord[];
   sources: readonly SourceRecord[];
   messages: readonly MessageRecord[];
+  validationRounds?: readonly ValidationRound[];
 }>;
 
 export type PortableIdea = Readonly<{
@@ -27,6 +33,7 @@ export type PortableIdea = Readonly<{
   reports: readonly Omit<ReportRecord, "generation">[];
   sources: readonly SourceRecord[];
   audio: Omit<AudioAsset, "uri"> | null;
+  validationRounds?: readonly ValidationRound[];
 }>;
 
 export type PortableMessage = Omit<
@@ -110,6 +117,9 @@ export function renderIdea(snapshot: BackupSnapshot, includeAudio: boolean) {
     reports: reports.map(({ generation: _origin, ...entry }) => entry),
     sources,
     audio: portableAudio,
+    ...(snapshot.validationRounds?.length
+      ? { validationRounds: snapshot.validationRounds }
+      : {}),
   };
   const fields = Object.entries(report.provenance)
     .filter(([, value]) => value.owner === "user")
@@ -150,6 +160,27 @@ export function renderIdea(snapshot: BackupSnapshot, includeAudio: boolean) {
       `## Evidence\n\n${list(evidence)}`,
       `## Risk check\n\n${list(report.content.risks)}`,
       `## Next move\n\n${report.content.nextMove}`,
+      ...(snapshot.validationRounds?.length
+        ? [
+            "## Validation history",
+            ...snapshot.validationRounds.map(({ round, plan, result }) =>
+              [
+                `### Test ${round}`,
+                `Assumption: ${plan.assumption}`,
+                `Check: ${plan.check}`,
+                `Decision criteria: ${plan.criteria}`,
+                result?.observation && `Observation: ${result.observation}`,
+                result?.sourceUrl &&
+                  `[Source](<${result.sourceUrl.replace(/[<>\s]/g, encodeURIComponent)}>)`,
+                result &&
+                  `${evidenceOutcomes[result.outcome]} · ${validationDecisions[result.decision]}`,
+                result?.note,
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+            ),
+          ]
+        : []),
       ...(report.content.verdict
         ? [`## Verdict\n\n${report.content.verdict}`]
         : []),

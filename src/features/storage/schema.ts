@@ -600,12 +600,53 @@ ${backupTrigger(
 )}
 `;
 
+const migration6 = `
+CREATE TABLE validation_rounds (
+  capture_id TEXT NOT NULL REFERENCES captures(id) ON DELETE CASCADE,
+  round INTEGER NOT NULL CHECK (round > 0),
+  plan_json TEXT NOT NULL,
+  result_json TEXT,
+  started_at TEXT NOT NULL,
+  completed_at TEXT,
+  PRIMARY KEY (capture_id, round),
+  CHECK ((result_json IS NULL) = (completed_at IS NULL))
+);
+CREATE UNIQUE INDEX one_open_validation_round ON validation_rounds(capture_id) WHERE completed_at IS NULL;
+ALTER TABLE backup_events ADD COLUMN validation_json TEXT NOT NULL DEFAULT '[]';
+CREATE TRIGGER backup_event_validation AFTER INSERT ON backup_events
+BEGIN
+  UPDATE backup_events SET validation_json = (
+    SELECT json_group_array(json(entry)) FROM (
+      SELECT json_object('round', round, 'plan_json', plan_json, 'result_json', result_json,
+        'started_at', started_at, 'completed_at', completed_at) AS entry
+      FROM validation_rounds WHERE capture_id = json_extract(NEW.capture_json, '$.id')
+      ORDER BY round
+    )
+  ) WHERE job_id = NEW.job_id;
+END;
+${backupTrigger(
+  "backup_validation_start",
+  "INSERT ON validation_rounds",
+  "NEW.capture_id",
+  "'validation-updated'",
+  "EXISTS (SELECT 1 FROM backup_snapshots WHERE id = NEW.capture_id)",
+)}
+${backupTrigger(
+  "backup_validation_finish",
+  "UPDATE OF completed_at ON validation_rounds",
+  "NEW.capture_id",
+  "'validation-updated'",
+  "EXISTS (SELECT 1 FROM backup_snapshots WHERE id = NEW.capture_id)",
+)}
+`;
+
 const migrations = [
   migration1,
   migration2,
   migration3,
   migration4,
   migration5,
+  migration6,
 ] as const;
 export async function migrateDatabase(database: SQLiteDatabase) {
   await database.execAsync(

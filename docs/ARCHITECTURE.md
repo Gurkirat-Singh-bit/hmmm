@@ -51,6 +51,10 @@ An idea shows its transcript, retained audio when available, and a report with t
 
 The user can edit a report, regenerate it, view report history, or share it as a PDF. Report changes create revisions. Regeneration preserves user-edited fields unless the user explicitly selects them for replacement. An unknown or deleted idea opens a missing-idea screen with a way back to the Vault.
 
+#### Idea validation
+
+Idea Detail can keep one open test per idea with a transcript, including ideas whose report generation failed. A round saves the selected assumption, how to check it, and what would change the user's decision. A user can look up source leads through the configured research provider, open the original source, or bring their own observation. Searches require research consent and send the selected assumption to the AI provider. Results and decisions are user-saved and remain available across report revisions. A round can close as **Not tested** without an observation. Closing a round lets the user start another with a revised assumption. Validation history is included in data exports and in GitHub Backup for report-ready ideas. [Idea validation research](./IDEA-VALIDATION.md)
+
 ### 3.6 Discuss
 
 The Discuss list opens a thread for a saved idea. Each thread uses the idea transcript, the current report, and a bounded set of recent messages. The app stores messages locally and streams replies where supported. An interrupted reply can leave a readable partial response.
@@ -94,12 +98,12 @@ A discussion stores the user message before calling the AI provider. The app sav
 
 | Data | Storage |
 | --- | --- |
-| Captures, transcripts, reports, sources, discussions, jobs, and preferences | SQLite |
+| Captures, transcripts, reports, validation rounds, sources, discussions, jobs, and preferences | SQLite |
 | Retained recording files | The app's document directory |
 | Speech, AI, search, and GitHub credentials | Expo SecureStore backed by Android protected storage |
 | PDF and JSON exports | Files created for the Android share sheet |
 
-Captures are the root records. Report revisions and their sources belong to one capture. Messages, recording drafts, and durable jobs have their own records. Database migrations preserve existing data as the schema changes.
+Captures are the root records. Report revisions and their sources belong to one capture. Each capture keeps at most one open validation round, and completed rounds survive report regeneration. Messages, recording drafts, and durable jobs have their own records. Database migrations preserve existing data as the schema changes.
 
 Deleting an idea removes its local records and queues audio cleanup. Deleting all ideas retains setup. A full reset also clears preferences and protected credentials. The app reports cleanup failures so the user can retry them.
 

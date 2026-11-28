@@ -22,6 +22,7 @@ const observableTables: Readonly<Record<string, LocalDataChange["table"]>> = {
   recording_drafts: "recording-drafts",
   captures: "captures",
   reports: "reports",
+  validation_rounds: "validation-rounds",
   sources: "sources",
   messages: "messages",
   discussion_drafts: "discussion-drafts",

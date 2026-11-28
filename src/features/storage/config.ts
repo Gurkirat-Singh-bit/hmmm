@@ -6,7 +6,7 @@
  */
 
 export const DATABASE_NAME = "hmmmidea.db";
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const DATABASE_RULES = {
   timestamps: "UTC ISO-8601",
@@ -36,6 +36,7 @@ export const DATABASE_RULES = {
     "sources",
     "messages",
     "discussionDrafts",
+    "validationRounds",
     "jobs",
   ],
 } as const;

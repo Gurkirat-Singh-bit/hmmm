@@ -397,6 +397,9 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
   const client = new GitHubClient(token, fixture.fetch);
   const backup = new BackupStore(store);
   const jobs = new SqliteJobRepository(store);
+  const { SqliteValidationRepository } =
+    await import("../src/features/storage/stores/validation-store");
+  const validation = new SqliteValidationRepository(store);
   const foreignPath = "ideas/0000-foreign-capture-one.md";
   const files = new Map(fixture.files);
   files.set(foreignPath, fixture.blob(encodeText("Unrelated Markdown")));
@@ -489,6 +492,43 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
     await backup.setConnection(activeRepo, false, 0);
     await run();
     expect(audioReads).toBe(1);
+    const idea = { id: "capture-one", generation: 0 };
+    await validation.start(idea, {
+      assumption: "Nobody supports approvals.",
+      check: "Check the product guide.",
+      criteria: "A documented approval option challenges the claim.",
+    });
+    const validationJob = (
+      await backup.status(repo.credentialVersion)
+    ).jobs.find((job) => job.payload.reason === "validation-updated");
+    await validation.finish(idea, 1, {
+      observation: "The guide lists an approval option.",
+      sourceUrl: "https://example.com/guide#approve",
+      outcome: "challenges",
+      decision: "revise",
+      note: "Focus on switching cost.",
+    });
+    expect(
+      (await backup.readJobSnapshot(validationJob.id)).validationRounds[0]
+        .result,
+    ).toBeNull();
+    await validation.start(idea, {
+      assumption: "The pilot has eligible participants.",
+      check: "Ask the pilot coordinator.",
+      criteria: "Two participants are available.",
+    });
+    await validation.finish(idea, 2, {
+      observation: "",
+      sourceUrl: null,
+      outcome: "untested",
+      decision: "park",
+      note: "",
+    });
+    const rounds = await validation.list(idea.id);
+    await run();
+    expect(
+      readMetadata(fixture.snapshot(path), "idea").validationRounds,
+    ).toEqual(rounds);
     const historical = fixture.head;
     expect(fixture.files.get("audio/capture-one.wav")).toBe(
       fixture.files.get("audio/capture-two.wav"),
@@ -528,6 +568,7 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
     expect(restored.status).toBe("ready");
     expect(restored.active_report_revision).toBe(2);
     expect(restored.starred).toBe(1);
+    expect(await validation.list("restored-capture-one")).toEqual(rounds);
     expect(JSON.parse(restored.audio_json).uri).toBe(
       "file:///local/restored-capture-one.wav",
     );
@@ -658,7 +699,7 @@ test("retry scheduling honors the GitHub rate limit reset without exhausting att
   }
 });
 
-test("schema v5 upgrades an existing vault and preserves processing jobs and constraints", async () => {
+test("schema migrations preserve an existing vault's processing jobs and constraints", async () => {
   const { db, adapter } = sqlite();
   const exec = adapter.execAsync;
   try {
@@ -690,7 +731,7 @@ test("schema v5 upgrades an existing vault and preserves processing jobs and con
 
     adapter.execAsync = exec;
     await migrateDatabase(adapter);
-    expect(db.query("PRAGMA user_version").get().user_version).toBe(5);
+    expect(db.query("PRAGMA user_version").get().user_version).toBe(6);
     expect(
       db
         .query(

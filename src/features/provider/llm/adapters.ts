@@ -585,6 +585,7 @@ function parseAnthropicResearch(payload: unknown) {
         url: citation.url,
         title: citation.title,
         text: citation.cited_text,
+        origin: "source-excerpt",
       });
     }
   }
@@ -628,6 +629,7 @@ function parseGroqResearch(payload: unknown) {
           url: result.url,
           title: result.title,
           text: result.content,
+          origin: "search-preview",
         });
       }
     }
@@ -773,7 +775,15 @@ function citationFromAnnotation(
   ) {
     throw invalidResearchOutput(providerId);
   }
-  return [{ url: citation.url, title: citation.title, text: citedText }];
+  return [
+    {
+      url: citation.url,
+      title: citation.title,
+      text: citedText,
+      origin:
+        typeof citation.cited_text === "string" ? "source-excerpt" : undefined,
+    },
+  ];
 }
 function citationsFromToolOutput(
   value: unknown,

@@ -17,7 +17,7 @@ import {
   MagnifyingGlassIcon as MagnifyingGlass,
   WarningCircleIcon as Warning,
 } from "phosphor-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -51,6 +51,7 @@ export function IdeaReportSections({
   revisions,
   sharingPdf,
   sources,
+  validation,
 }: {
   capture: CaptureRecord;
   jobs: readonly JobRecord[];
@@ -66,6 +67,7 @@ export function IdeaReportSections({
   revisions: readonly ReportRecord[];
   sharingPdf: boolean;
   sources: readonly SourceRecord[];
+  validation?: ReactNode;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const isActive = report?.revision === capture.activeReportRevision;
@@ -120,6 +122,7 @@ export function IdeaReportSections({
           regenerating={regenerating}
         />
       ) : null}
+      {validation}
       {report ? (
         <>
           {capture.status === "failed" ? (
