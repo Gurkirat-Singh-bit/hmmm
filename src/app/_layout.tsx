@@ -86,6 +86,7 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
           <Stack.Screen name="discuss/[ideaId]" />
           <Stack.Screen name="settings/index" />
           <Stack.Screen name="settings/about" />
+          <Stack.Screen name="settings/backup" />
           <Stack.Screen name="settings/data" />
           <Stack.Screen name="settings/export-data" />
           <Stack.Screen name="settings/faq" />

@@ -64,7 +64,7 @@ export class SqliteExportSnapshotRepository implements ExportSnapshotRepository 
         ).map(mapMessage);
         const jobs = (
           await database.getAllAsync<JobRow>(
-            "SELECT * FROM jobs ORDER BY created_at, id",
+            "SELECT * FROM jobs WHERE kind != 'sync-capture' ORDER BY created_at, id",
           )
         ).map(mapJob);
         const exportedCaptures: ExportCapture[] = captures.map((capture) => {
@@ -82,19 +82,21 @@ export class SqliteExportSnapshotRepository implements ExportSnapshotRepository 
             ),
           };
         });
-        const jobHistory: ExportedJobHistory[] = jobs.map((job) => ({
-          id: job.id,
-          captureId: job.captureId,
-          kind: job.kind,
-          revision: job.revision,
-          requestId: job.requestId,
-          status: job.status,
-          attempts: job.attempts,
-          lastError: job.lastError,
-          createdAt: job.createdAt,
-          updatedAt: job.updatedAt,
-          completedAt: job.completedAt,
-        }));
+        const jobHistory: ExportedJobHistory[] = jobs
+          .filter((job) => job.kind !== "sync-capture")
+          .map((job) => ({
+            id: job.id,
+            captureId: job.captureId,
+            kind: job.kind,
+            revision: job.revision,
+            requestId: job.requestId,
+            status: job.status,
+            attempts: job.attempts,
+            lastError: job.lastError,
+            createdAt: job.createdAt,
+            updatedAt: job.updatedAt,
+            completedAt: job.completedAt,
+          }));
         return {
           schemaVersion: 1,
           exportedAt,

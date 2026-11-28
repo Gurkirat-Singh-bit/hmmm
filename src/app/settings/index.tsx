@@ -8,6 +8,7 @@
 import { useRouter, type Href } from "expo-router";
 import {
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
+  GithubLogoIcon as GithubLogo,
   KeyIcon as Key,
   MagnifyingGlassIcon as MagnifyingGlass,
   TextTIcon as TextT,
@@ -66,6 +67,13 @@ export default function SettingsScreen() {
               },
             ]}
             additionalDataPrivacy={[
+              {
+                icon: GithubLogo,
+                label: "GitHub Backup",
+                description:
+                  "Back up and restore ideas with a private repository",
+                onPress: () => router.push("/settings/backup" as Href),
+              },
               {
                 icon: Trash,
                 label: "Data controls",

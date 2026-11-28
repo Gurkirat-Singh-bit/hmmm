@@ -30,7 +30,7 @@ export default function DataSettingsScreen() {
   const removeIdeas = () =>
     Alert.alert(
       "Delete all ideas?",
-      "This deletes every capture, report, discussion, queued job, and retained source-audio file. Provider settings and API credentials stay on this device.",
+      "This deletes every capture, report, discussion, queued job, and retained source-audio file. Provider settings and API credentials stay on this device. Connected GitHub backups will be removed from the current branch and can still be recovered from Git history.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -43,7 +43,7 @@ export default function DataSettingsScreen() {
   const reset = () =>
     Alert.alert(
       "Reset Hmmmidea?",
-      "This deletes all ideas and audio, SQLite preferences, and every versioned provider credential. You will set up Hmmmidea again.",
+      "This deletes all ideas and audio, SQLite preferences, and every versioned provider credential. GitHub Backup disconnects and files already on GitHub are kept. You will set up Hmmmidea again.",
       [
         { text: "Cancel", style: "cancel" },
         {

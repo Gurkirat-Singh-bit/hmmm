@@ -8,6 +8,7 @@
 import type { DataGeneration, NormalizedError } from "../../domain/contracts";
 import type {
   JobEnqueueInput,
+  JobLane,
   JobRecord,
   JobRepository as JobRepositoryContract,
 } from "../../jobs/contracts";
@@ -21,6 +22,13 @@ import {
   requireGeneration,
   requireUtc,
 } from "./store-shared";
+const laneFilter = (lane: JobLane | undefined) =>
+  lane === "backup"
+    ? "AND kind = 'sync-capture'"
+    : lane === "processing"
+      ? "AND kind != 'sync-capture'"
+      : "";
+
 export class SqliteJobRepository implements JobRepositoryContract {
   constructor(private readonly store: SqliteStore) {}
   enqueue(input: JobEnqueueInput) {
@@ -35,20 +43,38 @@ export class SqliteJobRepository implements JobRepositoryContract {
   async listForCapture(captureId: string) {
     const rows = await this.store.read((database) =>
       database.getAllAsync<JobRow>(
-        "SELECT * FROM jobs WHERE capture_id = ? ORDER BY created_at, revision",
+        "SELECT * FROM jobs WHERE capture_id = ? AND kind != 'sync-capture' ORDER BY created_at, revision",
         [captureId],
       ),
     );
     return rows.map(mapJob);
   }
-  claimNext(now: string, leaseUntil: string) {
+  claimNext(now: string, leaseUntil: string, lane?: JobLane) {
     requireUtc(now, leaseUntil);
     return this.store.write(async (database) => {
       const candidate = await database.getFirstAsync<JobRow>(
         `SELECT * FROM jobs
-         WHERE status IN ('queued', 'retry-wait') AND run_after <= ? AND attempts < max_attempts
-         ORDER BY run_after, created_at, id LIMIT 1`,
-        [now],
+         WHERE status IN ('queued', 'retry-wait') AND run_after <= ? AND attempts < max_attempts ${laneFilter(lane)}
+         AND (kind != 'sync-capture' OR NOT EXISTS (
+           SELECT 1 FROM jobs earlier
+           WHERE earlier.kind = 'sync-capture' AND earlier.capture_id = jobs.capture_id
+             AND earlier.revision < jobs.revision AND earlier.status IN ('queued', 'running', 'retry-wait')
+         ))
+         AND (kind != 'sync-capture' OR NOT EXISTS (
+           SELECT 1 FROM jobs barrier
+           WHERE barrier.kind = 'sync-capture' AND barrier.id != jobs.id
+             AND barrier.generation = jobs.generation
+             AND json_extract(barrier.payload_json, '$.credentialVersion') = json_extract(jobs.payload_json, '$.credentialVersion')
+             AND (
+               (barrier.status = 'retry-wait' AND barrier.run_after > ?
+                AND json_extract(barrier.last_error_json, '$.code') IN ('offline', 'rate-limited'))
+               OR (json_extract(jobs.payload_json, '$.reason') IN ('manual-sync', 'backfill')
+                   AND barrier.capture_id != jobs.capture_id AND barrier.created_at <= jobs.created_at
+                   AND barrier.status IN ('queued', 'running', 'retry-wait'))
+             )
+         ))
+         ORDER BY (kind = 'sync-capture'), run_after, created_at, revision, id LIMIT 1`,
+        [now, now],
       );
       if (!candidate) return null;
       const result = await database.runAsync(
@@ -98,12 +124,16 @@ export class SqliteJobRepository implements JobRepositoryContract {
         job.status === "succeeded"
       )
         return;
-      const exhausted = job.attempts >= job.max_attempts;
+      const waitForNetwork =
+        job.kind === "sync-capture" &&
+        (error.code === "offline" || error.code === "rate-limited");
+      const exhausted = !waitForNetwork && job.attempts >= job.max_attempts;
       await database.runAsync(
-        `UPDATE jobs SET status = ?, run_after = ?, lease_expires_at = NULL, last_error_json = ?,
+        `UPDATE jobs SET status = ?, attempts = CASE WHEN ? THEN MAX(0, attempts - 1) ELSE attempts END, run_after = ?, lease_expires_at = NULL, last_error_json = ?,
          completed_at = ?, updated_at = ? WHERE id = ?`,
         [
           exhausted ? "failed" : "retry-wait",
+          waitForNetwork ? 1 : 0,
           runAfter,
           json(error),
           exhausted ? error.occurredAt : null,
@@ -146,7 +176,7 @@ export class SqliteJobRepository implements JobRepositoryContract {
       );
     });
   }
-  requeueExpiredLeases(now: string) {
+  requeueExpiredLeases(now: string, lane?: JobLane) {
     requireUtc(now);
     return this.store.write(async (database) => {
       const exhausted = await database.getAllAsync<{
@@ -156,13 +186,17 @@ export class SqliteJobRepository implements JobRepositoryContract {
         kind: JobRecord["kind"];
       }>(
         `SELECT id, capture_id, generation, kind FROM jobs
-         WHERE status = 'running' AND lease_expires_at <= ? AND attempts >= max_attempts`,
+         WHERE status = 'running' AND lease_expires_at <= ? AND attempts >= max_attempts ${laneFilter(lane)}`,
         [now],
       );
       const staleError = (kind: JobRecord["kind"]): NormalizedError => ({
         code: "timeout",
         operation:
-          kind === "transcribe-capture" ? "transcription" : "report-generation",
+          kind === "transcribe-capture"
+            ? "transcription"
+            : kind === "sync-capture"
+              ? "github-backup"
+              : "report-generation",
         message: "Processing stopped before this job completed.",
         retryable: false,
         occurredAt: now,
@@ -176,15 +210,17 @@ export class SqliteJobRepository implements JobRepositoryContract {
           lease_expires_at = NULL,
           last_error_json = CASE
             WHEN attempts >= max_attempts AND kind = 'transcribe-capture' THEN ?
+            WHEN attempts >= max_attempts AND kind = 'sync-capture' THEN ?
             WHEN attempts >= max_attempts THEN ?
             ELSE last_error_json
           END,
           completed_at = CASE WHEN attempts >= max_attempts THEN ? ELSE NULL END,
           updated_at = ?
-         WHERE status = 'running' AND lease_expires_at <= ?`,
+         WHERE status = 'running' AND lease_expires_at <= ? ${laneFilter(lane)}`,
         [
           now,
           json(staleError("transcribe-capture")),
+          json(staleError("sync-capture")),
           json(staleError("generate-report")),
           now,
           now,
@@ -192,6 +228,7 @@ export class SqliteJobRepository implements JobRepositoryContract {
         ],
       );
       for (const job of exhausted) {
+        if (job.kind === "sync-capture") continue;
         await database.runAsync(
           `UPDATE captures SET status = 'failed', error_json = ?, updated_at = ? WHERE id = ? AND generation = ?`,
           [json(staleError(job.kind)), now, job.capture_id, job.generation],

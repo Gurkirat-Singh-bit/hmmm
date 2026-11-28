@@ -145,7 +145,7 @@ export default function IdeaDetailScreen() {
   const remove = () => {
     Alert.alert(
       "Delete this idea?",
-      "Its report, discussion, transcript, and saved source audio will be removed from this device.",
+      "Its report, discussion, transcript, and saved source audio will be removed from this device. If GitHub Backup is connected, its files will be removed from the current branch and can still be recovered from Git history.",
       [
         { text: "Cancel", style: "cancel" },
         {
