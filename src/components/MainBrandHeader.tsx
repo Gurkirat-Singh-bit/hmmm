@@ -22,7 +22,7 @@ export function MainBrandHeader() {
 
 const styles = StyleSheet.create({
   header: { height: 57, flexDirection: "row", alignItems: "center", gap: 12 },
-  logo: { width: 48, height: 48 },
+  logo: { width: 60, height: 65 },
   name: {
     color: colors.ink,
     fontFamily: onboardingFonts.displaySemiBold,
