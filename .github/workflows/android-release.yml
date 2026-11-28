@@ -57,9 +57,9 @@ jobs:
         continue-on-error: true
         run: bun run docs:audit
 
-  # Production APK: keeps all architectures and R8 minification, but
-  # reuses the Gradle cache from main-branch builds instead of
-  # re-downloading ~1GB of dependencies on every release.
+  # Production APK: arm64-v8a only, like dev builds (nearly all phones are
+  # arm64). Keeps R8 minification, and reuses the Gradle cache from
+  # main-branch builds, whose compile outputs now match the release ABI.
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -106,6 +106,7 @@ jobs:
         run: |
           ./gradlew assembleRelease \
             --build-cache \
+            -PreactNativeArchitectures=arm64-v8a \
             -x lintVitalRelease \
             -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
 
@@ -138,9 +139,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: Release ${{ github.ref_name }}
-          body: |
-            Automated release built from tag `${{ github.ref_name }}`.
-
-            See the attached `hmmm-${{ github.ref_name }}.apk` asset below to download and install.
+          # No `name`/`body` inputs: a hardcoded body overwrites release notes
+          # that were written when the release was created. Create the release
+          # with notes first (`gh release create ... --notes-file ...`); this
+          # step only attaches the APK to it.
           files: dist/hmmm-${{ github.ref_name }}.apk
