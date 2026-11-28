@@ -11,6 +11,7 @@ import { readPreferences, providerCredentials } from "../onboarding/storage";
 import { supportsProviderResearch } from "../provider/config";
 import { providerRegistry } from "../provider/registry";
 import { runResearch } from "../provider/research";
+import { safeValidationSourceUrl } from "../storage/stores/validation-store";
 import { getVaultDatabase } from "../vault/vault-runtime";
 
 export async function findValidationSources(
@@ -74,11 +75,18 @@ export async function findValidationSources(
       languageTag: preferences.languageTag,
     },
   );
-  return result.sources.map((source) => ({
-    ...source,
-    // Model-written summaries remain source leads. Only show text from the search or citation adapter.
-    preview: result.findings.find(
-      (finding) => finding.origin && finding.sourceIds.includes(source.id),
-    ),
-  }));
+  return result.sources.flatMap((source) => {
+    const url = safeValidationSourceUrl(source.url);
+    if (!url) return [];
+    return [
+      {
+        ...source,
+        url,
+        // Model-written summaries remain source leads. Only show text from the search or citation adapter.
+        preview: result.findings.find(
+          (finding) => finding.origin && finding.sourceIds.includes(source.id),
+        ),
+      },
+    ];
+  });
 }

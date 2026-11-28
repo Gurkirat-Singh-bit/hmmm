@@ -169,7 +169,7 @@ export function renderIdea(snapshot: BackupSnapshot, includeAudio: boolean) {
                 `Assumption: ${plan.assumption}`,
                 `Check: ${plan.check}`,
                 `Decision criteria: ${plan.criteria}`,
-                result && `Observation: ${result.observation}`,
+                result?.observation && `Observation: ${result.observation}`,
                 result?.sourceUrl &&
                   `[Source](<${result.sourceUrl.replace(/[<>\s]/g, encodeURIComponent)}>)`,
                 result &&

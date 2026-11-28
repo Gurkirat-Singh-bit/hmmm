@@ -18,7 +18,7 @@ import {
 } from "../storage/stores/store-shared";
 import {
   insertValidationRound,
-  validationSourceUrl,
+  safeValidationSourceUrl,
 } from "../storage/stores/validation-store";
 import {
   VALIDATION_TEXT_LIMIT,
@@ -171,17 +171,9 @@ function parseValidationRounds(value: unknown): ValidationRound[] {
           validationDecisions,
         ) as (keyof typeof validationDecisions)[],
       );
-      let sourceUrl = nullable(saved.sourceUrl);
-      if (sourceUrl !== null) {
-        try {
-          sourceUrl = validationSourceUrl(sourceUrl);
-        } catch {
-          invalid();
-        }
-      }
       result = {
-        observation: text(saved.observation),
-        sourceUrl,
+        observation: text(saved.observation, outcome !== "untested"),
+        sourceUrl: safeValidationSourceUrl(nullable(saved.sourceUrl)),
         outcome,
         decision,
         note: text(saved.note, decision === "revise"),

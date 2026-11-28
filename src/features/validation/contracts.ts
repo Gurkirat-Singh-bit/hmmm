@@ -12,6 +12,7 @@ export const evidenceOutcomes = {
   supports: "Supports it",
   challenges: "Challenges it",
   inconclusive: "Inconclusive",
+  untested: "Not tested",
 } as const;
 
 export const validationDecisions = {

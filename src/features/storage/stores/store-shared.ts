@@ -333,6 +333,14 @@ export function requireUtc(...values: readonly string[]) {
     }
   }
 }
+export function hasCredentialParameters(parameters: URLSearchParams) {
+  return [...parameters.keys()].some((key) =>
+    /(?:^|[-_])(api[-_]?key|key|token|auth(?:orization)?|bearer|secret|password|credential|signature|sig|subscription[-_]?key)(?:$|[-_])/i.test(
+      key,
+    ),
+  );
+}
+
 export function requireHttps(source: Pick<SourceRecord, "url" | "domain">) {
   let parsed: URL;
   try {
@@ -346,18 +354,13 @@ export function requireHttps(source: Pick<SourceRecord, "url" | "domain">) {
   }
   const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const domain = source.domain.toLowerCase().replace(/^www\./, "");
-  const hasCredentialParameter = [...parsed.searchParams.keys()].some((key) =>
-    /(?:^|[-_])(api[-_]?key|key|token|auth(?:orization)?|bearer|secret|password|credential|signature|sig|subscription[-_]?key)(?:$|[-_])/i.test(
-      key,
-    ),
-  );
   if (
     parsed.protocol !== "https:" ||
     parsed.username ||
     parsed.password ||
     !hostname ||
     hostname !== domain ||
-    hasCredentialParameter
+    hasCredentialParameters(parsed.searchParams)
   ) {
     throw domainError(
       "invalid-url",

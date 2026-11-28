@@ -108,8 +108,8 @@ export default function ResearchSettingsScreen() {
       ) : null}
       <Text style={styles.privacyNote}>
         {settings.enabled
-          ? "Search applies to new reports. Discuss never searches."
-          : "No transcript leaves the app for search."}
+          ? "New reports can include web research. In a validation test, choose Find sources to check."
+          : "Web search is off for reports and validation tests."}
       </Text>
       {settings.message ? (
         <Text accessibilityLiveRegion="polite" style={styles.message}>

@@ -122,6 +122,7 @@ export function IdeaReportSections({
           regenerating={regenerating}
         />
       ) : null}
+      {validation}
       {report ? (
         <>
           {capture.status === "failed" ? (
@@ -183,7 +184,6 @@ export function IdeaReportSections({
             report={report}
             sharingPdf={sharingPdf}
             sources={sources}
-            validation={validation}
           />
           {!editable && report.phase === "final" ? (
             <Text style={styles.locked}>Historical reports are read-only.</Text>
@@ -404,7 +404,6 @@ function ReportBody({
   report,
   sharingPdf,
   sources,
-  validation,
 }: {
   editable: boolean;
   onOpenCitation(url: string, domain: string): Promise<void>;
@@ -416,7 +415,6 @@ function ReportBody({
   report: ReportRecord;
   sharingPdf: boolean;
   sources: readonly SourceRecord[];
-  validation?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -601,7 +599,6 @@ function ReportBody({
           </>
         )}
       </ReportCard>
-      {validation}
       <ReportCard color={colors.calmSoft} label="EVIDENCE">
         {editing ? (
           <InlineInput

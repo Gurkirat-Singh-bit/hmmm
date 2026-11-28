@@ -24,11 +24,11 @@ const sections = [
   ],
   [
     "GitHub Backup",
-    "If enabled, Hmmmidea sends reports and transcripts over HTTPS to your private GitHub repository. Discussion is included by default. Source audio is optional. GitHub holds readable files and Git history can retain deleted ideas. Your token is kept in Android protected storage and excluded from exports. Disconnect in Settings to stop backup, and revoke the token in your GitHub account settings.",
+    "If enabled, Hmmmidea sends reports, transcripts, and saved validation history over HTTPS to your private GitHub repository. Discussion is included by default. Source audio is optional. GitHub holds readable files and Git history can retain deleted ideas. Your token is kept in Android protected storage and excluded from exports. Disconnect in Settings to stop backup, and revoke the token in your GitHub account settings.",
   ],
   [
     "Research consent",
-    "Research runs only after you explicitly allow it. AI-native search shares relevant transcript context with your AI provider. SerpApi receives one derived query, and up to six selected snippets and links are then provided to your AI provider. Hmmmidea never switches paths after a failure.",
+    "Research runs only after you explicitly allow it. Report research shares relevant transcript context with your AI provider. When you request a search for a validation test, it shares the selected assumption. With SerpApi, the search provider receives one derived query. Hmmmidea never switches paths after a failure.",
   ],
   [
     "SerpApi retention",

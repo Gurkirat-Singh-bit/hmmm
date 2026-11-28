@@ -2,7 +2,7 @@
 
 An idea is validated far enough when evidence supports the assumptions needed for a **specific next decision**. Evidence that a problem occurs may justify a prototype. Evidence that people reliably use the prototype may justify a larger trial. A paid business also needs evidence that people will pay and that the economics work. Each decision has its own evidence requirement.
 
-Hmmmidea can help a person move from a spoken idea to a question they can test, then back to a decision informed by what happened. **Validate this idea** sits beside the gist in Idea Detail and uses the report's suggested risks and next action as starting points. [Hmmmidea architecture](ARCHITECTURE.md#35-idea-detail), [Current report prompt](../src/features/provider/llm/prompts.ts#L114)
+Hmmmidea can help a person move from a spoken idea to a question they can test, then back to a decision informed by what happened. **Validate this idea** sits in Idea Detail and uses the report's suggested risks and next action when available. [Hmmmidea architecture](ARCHITECTURE.md#35-idea-detail), [Current report prompt](../src/features/provider/llm/prompts.ts#L114)
 
 - [Research on how people evaluate ideas](#what-the-research-establishes)
 - [Methods for testing different claims](#which-test-answers-which-question)

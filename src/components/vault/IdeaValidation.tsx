@@ -172,6 +172,9 @@ export function IdeaValidation({
         <>
           <Text style={styles.label}>Still untested</Text>
           <RoundPlan plan={active.plan} />
+          <Text style={styles.body}>
+            Searching shares this assumption with your configured AI provider.
+          </Text>
           <Action
             label={searching ? "Finding sources…" : "Find sources to check"}
             disabled={searching || saving}
@@ -227,8 +230,18 @@ export function IdeaValidation({
           ) : null}
           {recordingResult ? (
             <>
+              <Choices<ValidationResult["outcome"]>
+                label="What does the evidence show?"
+                options={evidenceOutcomes}
+                value={outcome}
+                onChange={setOutcome}
+              />
               <Field
-                label="What happened or what did the source say?"
+                label={
+                  outcome === "untested"
+                    ? "Why wasn’t it tested? (optional)"
+                    : "What happened or what did the source say?"
+                }
                 value={observation}
                 onChange={setObservation}
               />
@@ -237,12 +250,6 @@ export function IdeaValidation({
                 value={sourceUrl}
                 onChange={setSourceUrl}
                 url
-              />
-              <Choices<ValidationResult["outcome"]>
-                label="What does the evidence show?"
-                options={evidenceOutcomes}
-                value={outcome}
-                onChange={setOutcome}
               />
               <Choices<ValidationResult["decision"]>
                 label="What will you do next?"
@@ -260,7 +267,13 @@ export function IdeaValidation({
                 onChange={setNote}
               />
               <Action
-                label={saving ? "Saving…" : "Save result"}
+                label={
+                  saving
+                    ? "Saving…"
+                    : outcome === "untested"
+                      ? "Close test"
+                      : "Save result"
+                }
                 primary
                 disabled={saving || searching}
                 onPress={() => void finish()}
@@ -402,7 +415,9 @@ function ResultSummary({
         {evidenceOutcomes[result.outcome]} ·{" "}
         {validationDecisions[result.decision]}
       </Text>
-      <Text style={styles.body}>{result.observation}</Text>
+      {result.observation ? (
+        <Text style={styles.body}>{result.observation}</Text>
+      ) : null}
       {sourceUrl ? (
         <Pressable
           accessibilityRole="link"

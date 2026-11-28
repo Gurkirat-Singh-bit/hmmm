@@ -144,7 +144,7 @@ An unknown or deleted capture ID must show a useful not-found state with navigat
 
 #### Idea validation
 
-Idea Detail can keep one open test per idea. A round saves the selected assumption, how to check it, and what would change the user's decision. A user can look up source leads through the configured research provider, open the original source, or bring their own observation. Searches require research consent and send the selected assumption to the AI provider. Results and decisions are user-saved and remain available across report revisions. Completing a round lets the user start another with a revised assumption. Validation history is included in data exports and in GitHub Backup for report-ready ideas. [Idea validation research](./IDEA-VALIDATION.md)
+Idea Detail can keep one open test per idea with a transcript, including ideas whose report generation failed. A round saves the selected assumption, how to check it, and what would change the user's decision. A user can look up source leads through the configured research provider, open the original source, or bring their own observation. Searches require research consent and send the selected assumption to the AI provider. Results and decisions are user-saved and remain available across report revisions. A round can close as **Not tested** without an observation. Closing a round lets the user start another with a revised assumption. Validation history is included in data exports and in GitHub Backup for report-ready ideas. [Idea validation research](./IDEA-VALIDATION.md)
 
 ### 3.6 Discuss
 

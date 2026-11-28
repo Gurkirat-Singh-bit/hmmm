@@ -20,6 +20,7 @@ import {
 import type { SqliteStore } from "../connection";
 import {
   getCapture,
+  hasCredentialParameters,
   json,
   requireCurrentGeneration,
   requireHttps,
@@ -34,11 +35,14 @@ type ValidationRow = {
 };
 
 export function mapValidationRound(row: ValidationRow): ValidationRound {
+  const result = row.result_json
+    ? (JSON.parse(row.result_json) as ValidationResult)
+    : null;
   return {
     round: row.round,
     plan: JSON.parse(row.plan_json) as ValidationPlan,
-    result: row.result_json
-      ? (JSON.parse(row.result_json) as ValidationResult)
+    result: result
+      ? { ...result, sourceUrl: safeValidationSourceUrl(result.sourceUrl) }
       : null,
     startedAt: row.started_at,
     completedAt: row.completed_at,
@@ -160,6 +164,7 @@ export class SqliteValidationRepository {
         observation: field(
           result.observation,
           "an observation or checked source passage",
+          result.outcome !== "untested",
         ),
         sourceUrl,
         outcome: result.outcome,
@@ -186,19 +191,38 @@ export class SqliteValidationRepository {
 }
 
 export function validationSourceUrl(url: string) {
-  try {
-    const parsed = new URL(url);
-    const normalized = parsed.toString();
-    if (normalized.length <= VALIDATION_URL_LIMIT) {
-      requireHttps({ url: normalized, domain: parsed.hostname });
-      return normalized;
-    }
-  } catch {
-    // Use the form-specific error for malformed and unsafe URLs.
-  }
+  const normalized = safeValidationSourceUrl(url);
+  if (normalized) return normalized;
   throw domainError(
     "invalid-url",
     "database",
     "Enter an HTTPS source link without credentials.",
   );
+}
+
+export function safeValidationSourceUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const normalized = parsed.toString();
+    if (normalized.length > VALIDATION_URL_LIMIT) return null;
+    const fragment = parsed.hash.slice(1);
+    const queryOffset = fragment.indexOf("?");
+    const fragmentParameters =
+      queryOffset === -1
+        ? [fragment]
+        : [fragment, fragment.slice(queryOffset + 1)];
+    if (
+      fragmentParameters.some(
+        (parameters) =>
+          parameters.includes("=") &&
+          hasCredentialParameters(new URLSearchParams(parameters)),
+      )
+    )
+      return null;
+    requireHttps({ url: normalized, domain: parsed.hostname });
+    return normalized;
+  } catch {
+    return null;
+  }
 }

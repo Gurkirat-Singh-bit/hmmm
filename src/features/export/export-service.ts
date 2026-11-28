@@ -21,7 +21,7 @@ import type {
   SourceRecord,
 } from "@/features/domain/contracts";
 import { domainError } from "@/features/domain/errors";
-import { validationSourceUrl } from "@/features/storage/stores/validation-store";
+import { safeValidationSourceUrl } from "@/features/storage/stores/validation-store";
 import {
   evidenceOutcomes,
   validationDecisions,
@@ -168,14 +168,7 @@ export function buildIdeaPdfHtml({
   const allSources = [...sourcesById.values()];
   const validation = validationRounds
     .map(({ round, plan, result }) => {
-      let link: string | null = null;
-      if (result?.sourceUrl) {
-        try {
-          link = validationSourceUrl(result.sourceUrl);
-        } catch {
-          /* Omit unsafe links. */
-        }
-      }
+      const link = safeValidationSourceUrl(result?.sourceUrl ?? null);
       return `<h3>Test ${html(round)}</h3>
       <p><strong>Assumption</strong> ${html(plan.assumption)}</p>
       <p><strong>Check</strong> ${html(plan.check)}</p>
@@ -183,7 +176,7 @@ export function buildIdeaPdfHtml({
       ${
         result
           ? `<p>${html(evidenceOutcomes[result.outcome])} · ${html(validationDecisions[result.decision])}</p>
-        <p>${html(result.observation)}</p>
+        ${result.observation ? `<p>${html(result.observation)}</p>` : ""}
         ${link ? `<p><a class="citation" href="${html(link)}">Open source</a></p>` : ""}
         ${result.note ? `<p>${html(result.note)}</p>` : ""}`
           : "<p>Still untested</p>"
@@ -265,6 +258,15 @@ function sanitizeNonSecretBundle(
         const url = sanitizeCitationUrl(source.url, source.domain);
         return url ? [{ ...source, url }] : [];
       }),
+      validationRounds: exportCapture.validationRounds.map((round) => ({
+        ...round,
+        result: round.result
+          ? {
+              ...round.result,
+              sourceUrl: safeValidationSourceUrl(round.result.sourceUrl),
+            }
+          : null,
+      })),
     })),
   };
 }

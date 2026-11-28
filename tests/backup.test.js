@@ -512,6 +512,18 @@ test("durable GitHub backup backfills, keeps every queued revision, retries conf
       (await backup.readJobSnapshot(validationJob.id)).validationRounds[0]
         .result,
     ).toBeNull();
+    await validation.start(idea, {
+      assumption: "The pilot has eligible participants.",
+      check: "Ask the pilot coordinator.",
+      criteria: "Two participants are available.",
+    });
+    await validation.finish(idea, 2, {
+      observation: "",
+      sourceUrl: null,
+      outcome: "untested",
+      decision: "park",
+      note: "",
+    });
     const rounds = await validation.list(idea.id);
     await run();
     expect(

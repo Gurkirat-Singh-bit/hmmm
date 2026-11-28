@@ -175,12 +175,15 @@ describe("SQLite repositories", () => {
       decision: "revise",
       note: "Look at workshops that lack a shared review workflow.",
     };
-    await expect(
-      validation.finish(capture, 1, {
-        ...result,
-        sourceUrl: "https://example.com/?token=secret",
-      }),
-    ).rejects.toThrow("without credentials");
+    for (const sourceUrl of [
+      "https://example.com/?token=secret",
+      "https://example.com/#access_token=secret",
+      "https://example.com/#/review?access%5Ftoken=secret",
+    ]) {
+      await expect(
+        validation.finish(capture, 1, { ...result, sourceUrl }),
+      ).rejects.toThrow("without credentials");
+    }
     await expect(
       validation.finish(capture, 1, { ...result, note: "" }),
     ).rejects.toThrow("what you would change");
@@ -209,6 +212,30 @@ describe("SQLite repositories", () => {
     await expect(validation.start(capture, plan)).rejects.toThrow(
       "no longer available",
     );
+  });
+
+  test("closes an untested round without inventing an observation and permits another round", async () => {
+    const { capture } = await commitCapture();
+    const validation = repositories.validation;
+    const plan = {
+      assumption: "Reviewers can test the prototype.",
+      check: "Invite reviewers.",
+      criteria: "Two reviewers accept.",
+    };
+    await validation.start(capture, plan);
+    const result = {
+      observation: "",
+      sourceUrl: null,
+      outcome: "untested",
+      decision: "park",
+      note: "",
+    };
+    await expect(
+      validation.finish(capture, 1, { ...result, outcome: "challenges" }),
+    ).rejects.toThrow("an observation");
+    await validation.finish(capture, 1, result);
+    expect((await validation.list(capture.id))[0].result).toEqual(result);
+    expect((await validation.start(capture, plan)).round).toBe(2);
   });
 
   test("commits capture and job atomically and keeps enqueue idempotent", async () => {
