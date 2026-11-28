@@ -13,6 +13,7 @@ import { domainError, normalizeError } from "../domain/errors";
 import type {
   JobHandler,
   JobKind,
+  JobLane,
   JobRecord,
   JobRepository,
   JobRunnerPort,
@@ -22,6 +23,7 @@ import { JOB_RUNTIME } from "./config";
 export type ForegroundJobRunnerOptions = Readonly<{
   repository: JobRepository;
   handlers: readonly JobHandler[];
+  lane?: JobLane;
   subscriptions?: LocalSubscriptionPort;
   leaseMs?: number;
   idlePollMs?: number;
@@ -58,7 +60,7 @@ export class ForegroundJobRunner implements JobRunnerPort {
     if (!this.active || this.draining) return;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    this.begin(this.drain());
+    this.begin(this.recoverAndDrain());
   }
   async stop() {
     this.active = false;
@@ -71,6 +73,7 @@ export class ForegroundJobRunner implements JobRunnerPort {
   private async recoverAndDrain() {
     const expired = await this.options.repository.requeueExpiredLeases(
       this.now().toISOString(),
+      this.options.lane,
     );
     for (const job of expired) {
       if (job.lastError)
@@ -94,6 +97,7 @@ export class ForegroundJobRunner implements JobRunnerPort {
       const job = await this.options.repository.claimNext(
         now.toISOString(),
         new Date(now.getTime() + this.leaseMs).toISOString(),
+        this.options.lane,
       );
       if (!job) break;
       const handler = this.handlers.get(job.kind);
@@ -124,9 +128,17 @@ export class ForegroundJobRunner implements JobRunnerPort {
           cause,
           job.kind === "transcribe-capture"
             ? "transcription"
-            : "report-generation",
+            : job.kind === "sync-capture"
+              ? "github-backup"
+              : "report-generation",
         );
-        if (error.retryable && job.attempts < job.maxAttempts) {
+        const waitForNetwork =
+          job.kind === "sync-capture" &&
+          (error.code === "offline" || error.code === "rate-limited");
+        if (
+          error.retryable &&
+          (waitForNetwork || job.attempts < job.maxAttempts)
+        ) {
           const delayMs = Math.min(
             JOB_RUNTIME.retryMaxDelayMs,
             JOB_RUNTIME.retryBaseDelayMs * 2 ** Math.max(0, job.attempts - 1),
@@ -134,7 +146,13 @@ export class ForegroundJobRunner implements JobRunnerPort {
           await this.options.repository.retry(
             job.id,
             job.generation,
-            new Date(this.now().getTime() + delayMs).toISOString(),
+            new Date(
+              Math.max(
+                this.now().getTime() +
+                  (waitForNetwork ? JOB_RUNTIME.retryMaxDelayMs : delayMs),
+                error.retryAt ? Date.parse(error.retryAt) : 0,
+              ),
+            ).toISOString(),
             error,
           );
         } else {

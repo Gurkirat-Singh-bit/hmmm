@@ -75,6 +75,8 @@ On completion, route directly to Capture. Secrets must never be placed in route 
 
 ### 3.4 Settings
 
+Optional [GitHub Backup](./GITHUB-BACKUP.md) mirrors report-ready ideas directly to the user’s private repository. The local vault remains authoritative.
+
 The control center for provider and data behavior.
 
 Responsibilities:
@@ -101,6 +103,7 @@ Settings secondary routes:
 | `/settings/how-to-use` | Explain the complete capture-to-report workflow |
 | `/settings/faq` | Answer common questions about local data, providers, failures, and exports |
 | `/settings/export-data` | Share a JSON copy of non-secret profile and provider configuration |
+| `/settings/backup` | Connect a private GitHub repository, monitor backup jobs, and restore ideas |
 | `/settings/privacy` | Explain storage, network boundaries, credentials, retention, and exports |
 | `/settings/about` | Show app identity, version, MIT license, repository, and issue tracker |
 
@@ -318,6 +321,7 @@ src/
     providers/          speech and AI adapters/configuration
     discussion/         thread use cases
     settings/           typed preferences and setup logic
+    backup/             GitHub connection, durable sync, and restore
     export/             PDF/JSON/native sharing
   constants/            stable product and design constants
   assets/               brand marks, icons, onboarding artwork

@@ -20,6 +20,7 @@ const ACTIVE_CREDENTIAL_KEYS: Readonly<Record<CredentialKind, string>> = {
   speech: "hmmm.credentials.speech",
   ai: "hmmm.credentials.ai",
   search: "hmmm.credentials.search",
+  github: "github-pat",
 };
 
 type StoredCredential = Readonly<{
@@ -122,4 +123,10 @@ export function createCredentialVersion(): CredentialVersion {
     globalThis.crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
   );
+}
+
+/** Removes the GitHub token even if Android can no longer decode its stored value. */
+export async function clearGitHubCredential() {
+  requireAndroid();
+  await SecureStore.deleteItemAsync(ACTIVE_CREDENTIAL_KEYS.github);
 }

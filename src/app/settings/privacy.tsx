@@ -23,6 +23,10 @@ const sections = [
     "Provider API keys are stored using your operating system’s protected keychain or keystore and are excluded from data exports.",
   ],
   [
+    "GitHub Backup",
+    "If enabled, Hmmmidea sends reports and transcripts over HTTPS to your private GitHub repository. Discussion is included by default. Source audio is optional. GitHub holds readable files and Git history can retain deleted ideas. Your token is kept in Android protected storage and excluded from exports. Disconnect in Settings to stop backup, and revoke the token in your GitHub account settings.",
+  ],
+  [
     "Research consent",
     "Research runs only after you explicitly allow it. AI-native search shares relevant transcript context with your AI provider. SerpApi receives one derived query, and up to six selected snippets and links are then provided to your AI provider. Hmmmidea never switches paths after a failure.",
   ],
@@ -44,7 +48,7 @@ const sections = [
   ],
   [
     "Network boundaries",
-    "Only the content needed for a requested transcription, analysis, research, or discussion is sent to the provider you selected. Hmmmidea does not proxy those requests through its own backend or silently fall back to another search provider.",
+    "Only the content needed for a requested transcription, analysis, research, or discussion is sent to the provider you selected. Optional GitHub Backup sends the content described above. Hmmmidea does not proxy those requests through its own backend or silently fall back to another search provider.",
   ],
   [
     "Deletion and retention",

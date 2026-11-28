@@ -27,6 +27,7 @@ const observableTables: Readonly<Record<string, LocalDataChange["table"]>> = {
   discussion_drafts: "discussion-drafts",
   jobs: "jobs",
   preferences: "preferences",
+  backup_preferences: "backup-preferences",
 };
 export class SqliteStore {
   private writeTail: Promise<void> = Promise.resolve();

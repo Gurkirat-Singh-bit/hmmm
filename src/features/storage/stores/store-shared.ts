@@ -562,7 +562,8 @@ export async function insertJob(
   }
   if (input.payload.kind === "transcribe-capture")
     requireAudio(input.payload.audio);
-  else requireReportFields(input.payload.explicitlyReplacedUserFields);
+  else if (input.payload.kind === "generate-report")
+    requireReportFields(input.payload.explicitlyReplacedUserFields);
   const existing = await database.getFirstAsync<JobRow>(
     "SELECT * FROM jobs WHERE capture_id = ? AND kind = ? AND revision = ?",
     [input.captureId, input.payload.kind, input.revision],
@@ -583,9 +584,9 @@ export async function insertJob(
   }
 
   const capture = await getCapture(database, input.captureId);
-  if (!capture)
+  if (!capture && input.payload.kind !== "sync-capture")
     throw domainError("not-found", "database", "The capture was deleted.");
-  if (capture.generation !== input.generation) {
+  if (capture && capture.generation !== input.generation) {
     throw domainError(
       "cancelled",
       "database",
@@ -596,7 +597,9 @@ export async function insertJob(
   const inputRevision =
     input.payload.kind === "transcribe-capture"
       ? input.payload.expectedTranscriptRevision
-      : input.payload.transcriptRevision;
+      : input.payload.kind === "generate-report"
+        ? input.payload.transcriptRevision
+        : input.payload.expectedReportRevision;
   await database.runAsync(
     `INSERT INTO jobs (
       id, capture_id, generation, kind, revision, request_id, status, attempts, max_attempts, run_after,

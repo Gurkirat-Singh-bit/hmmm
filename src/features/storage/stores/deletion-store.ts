@@ -5,6 +5,8 @@
  * @license MIT
  */
 
+import { enqueueBackupBatch, readConnection } from "../../backup/store";
+
 import type { SQLiteDatabase } from "expo-sqlite";
 
 import type {
@@ -145,6 +147,8 @@ export class SqliteDeletionRepository implements DeletionRepository {
         request.target.kind === "capture" ? generation : generation + 1;
       if (request.target.kind === "full-reset") {
         await database.runAsync("DELETE FROM cleanup_queue");
+        await database.runAsync("DELETE FROM backup_preferences");
+        await database.runAsync("DELETE FROM capture_sync");
       }
       await database.runAsync(
         `INSERT INTO deletion_tombstones (
@@ -199,6 +203,12 @@ export class SqliteDeletionRepository implements DeletionRepository {
           "UPDATE data_generation SET generation = ? WHERE id = 1",
           [nextGeneration],
         );
+        await database.runAsync(
+          "DELETE FROM jobs WHERE kind = 'sync-capture' AND generation < ?",
+          [nextGeneration],
+        );
+        const connection = await readConnection(database);
+        if (connection) await enqueueBackupBatch(database, connection);
       }
       return (await deletionReceipt(database, request.operationId))!;
     });

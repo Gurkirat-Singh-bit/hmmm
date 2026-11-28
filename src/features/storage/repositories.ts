@@ -5,6 +5,7 @@
  * @license MIT
  */
 
+import { BackupStore } from "../backup/store";
 import type { AppRepositories } from "./contracts";
 import { SqliteStore } from "./connection";
 import {
@@ -29,6 +30,7 @@ export { SqliteJobRepository } from "./stores/job-store";
 
 export type SqliteRepositories = AppRepositories &
   Readonly<{
+    backup: BackupStore;
     jobs: SqliteJobRepository;
     cleanup: SqliteCleanupQueueRepository;
     deletions: SqliteDeletionRepository;
@@ -39,6 +41,7 @@ export function createSqliteRepositories(
   store: SqliteStore,
 ): SqliteRepositories {
   return {
+    backup: new BackupStore(store),
     recordingDrafts: new SqliteRecordingDraftRepository(store),
     captures: new SqliteCaptureRepository(store),
     reports: new SqliteReportRepository(store),

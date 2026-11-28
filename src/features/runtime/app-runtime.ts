@@ -8,6 +8,7 @@
 import { AppState, Platform } from "react-native";
 import { useEffect, useState } from "react";
 
+import { BackupService } from "@/features/backup/service";
 import { LocalDataDeletion } from "@/features/storage/deletion";
 import { openAppDatabase, type AppDatabase } from "@/features/storage/database";
 import type {
@@ -54,6 +55,7 @@ export type AppRuntime = Readonly<{
   database: AppDatabase;
   runner: ForegroundJobRunner;
   deletion: DataDeletionPort;
+  backup: BackupService;
   handlers: readonly JobHandler[];
   refresh: () => Promise<AppRuntimeSnapshot>;
   wake: () => void;
@@ -122,11 +124,15 @@ function runtimeProcessingDependencies(
     notifications: androidNotificationPort,
   };
 }
-export function createRuntimeJobHandlers(database: AppDatabase) {
+export function createRuntimeJobHandlers(
+  database: AppDatabase,
+  backup = new BackupService(database.repositories.backup),
+) {
   const dependencies = runtimeProcessingDependencies(database);
   return [
     createTranscriptionHandler(dependencies),
     createReportHandler(dependencies),
+    backup.handler(),
   ] as const;
 }
 async function hydrate(): Promise<AppRuntime> {
@@ -138,6 +144,7 @@ async function hydrate(): Promise<AppRuntime> {
   );
   const database = await openAppDatabase();
   let runner: ForegroundJobRunner | null = null;
+  let backupRunner: ForegroundJobRunner | null = null;
   let unsubscribeDatabase: (() => void) | null = null;
   let appStateSubscription: ReturnType<
     typeof AppState.addEventListener
@@ -147,10 +154,19 @@ async function hydrate(): Promise<AppRuntime> {
     await deletion.resume();
     await reconcileExportArtifacts();
 
-    const handlers = createRuntimeJobHandlers(database);
+    const backup = new BackupService(database.repositories.backup);
+    const handlers = createRuntimeJobHandlers(database, backup);
+    const activeBackupRunner = new ForegroundJobRunner({
+      repository: database.repositories.jobs,
+      handlers,
+      lane: "backup",
+      subscriptions: database.subscriptions,
+    });
+    backupRunner = activeBackupRunner;
     const activeRunner = new ForegroundJobRunner({
       repository: database.repositories.jobs,
       handlers,
+      lane: "processing",
       subscriptions: database.subscriptions,
       onTerminalFailure: createTerminalFailureHandler({
         repositories: database.repositories,
@@ -165,11 +181,15 @@ async function hydrate(): Promise<AppRuntime> {
       publish(next);
       return next;
     };
-    const wake = () => activeRunner.wake();
+    const wake = () => {
+      activeRunner.wake();
+      activeBackupRunner.wake();
+    };
     const appRuntime: AppRuntime = {
       database,
       runner: activeRunner,
       deletion,
+      backup,
       handlers,
       refresh,
       wake,
@@ -192,12 +212,13 @@ async function hydrate(): Promise<AppRuntime> {
     await refresh();
     void syncIdeaReminders().catch(() => undefined);
     activeRunner.start();
+    activeBackupRunner.start();
     runtime = appRuntime;
     return appRuntime;
   } catch (error) {
     unsubscribeDatabase?.();
     appStateSubscription?.remove();
-    await runner?.stop().catch(() => undefined);
+    await Promise.allSettled([runner?.stop(), backupRunner?.stop()]);
     await database.close().catch(() => undefined);
     throw error;
   }

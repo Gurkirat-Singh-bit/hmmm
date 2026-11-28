@@ -23,6 +23,7 @@ export type AppOperation =
   | "database"
   | "file-cleanup"
   | "export"
+  | "github-backup"
   | "notification"
   | "provider-configuration";
 
@@ -54,6 +55,7 @@ export type NormalizedError = Readonly<{
   occurredAt: IsoTimestamp;
   providerId: string | null;
   statusCode: number | null;
+  retryAt?: IsoTimestamp;
 }>;
 
 export type TranscriptPhase = "provisional" | "final";
@@ -273,7 +275,7 @@ export type AppPreferencesRecord = Readonly<{
   updatedAt: IsoTimestamp;
 }>;
 
-export type CredentialKind = "speech" | "ai" | "search";
+export type CredentialKind = "speech" | "ai" | "search" | "github";
 export type CredentialVersion = string;
 
 export type ActiveCredential = Readonly<{
@@ -497,7 +499,8 @@ export type LocalDataChange = Readonly<{
     | "messages"
     | "discussion-drafts"
     | "jobs"
-    | "preferences";
+    | "preferences"
+    | "backup-preferences";
 }>;
 
 export interface LocalSubscriptionPort {

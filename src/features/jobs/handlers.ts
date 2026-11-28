@@ -382,6 +382,7 @@ export function createTerminalFailureHandler(
 ) {
   const now = dependencies.now ?? (() => new Date());
   return async (job: JobRecord, error: NormalizedError) => {
+    if (job.kind === "sync-capture") return;
     const failedAt = now().toISOString();
     try {
       const capture = await dependencies.repositories.captures.get(
