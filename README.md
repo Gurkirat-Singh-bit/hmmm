@@ -8,6 +8,7 @@ Hmmmidea is an Android app for capturing ideas by voice. Open it, record a thoug
 
 - **Record an idea.** Start from Home, pause or resume when needed, and see live text with a supported speech provider. Your three most recent ideas are on Home.
 - **Find and refine it.** Search the Vault by title, summary, or transcript. Star useful ideas, review the original words, edit a report, or ask follow-up questions in Discuss.
+- **Test what matters.** Under **Validate this idea**, pick the assumption that would most change your decision. Check it against a source, record your own observation, and save the outcome so the idea's history builds up over time.
 - **Look up sources.** Enable online search when you want cited research in reports. Open the sources to check what they support.
 - **Share or back up your work.** Share a report as a PDF, export your data as JSON, or connect a private GitHub repository to back up and restore ideas.
 - **Set a daily reminder.** Pick a time in **Settings → Notifications** if you want a prompt to capture a thought.
@@ -26,6 +27,7 @@ For a first setup, use **Deepgram** if you want to see the words appear as you s
 2. Tap record on **Home** and allow microphone access when prompted. Speak naturally, then finish the recording to save it.
 3. Open the idea in **Vault**. Hmmmidea queues transcription and report generation. If Android suspends the app or you lose connectivity, reopen it to let pending work resume. A failed job can be retried from the idea page.
 4. Read or edit the report, use **Discuss this idea** for follow-up questions, or share a PDF. Use **Settings → Online search** to include web research in new reports. You can regenerate an existing report after enabling it.
+5. When a report's next move points to something worth checking, open **Validate this idea** on the idea page. Choose how you'll test it, look up source leads with your research provider or use your own observation, and save the outcome and your decision. Closing a round lets you start another with a revised assumption, and validation history is included in exports and GitHub backup.
 
 Your vault lives on your device. Hmmmidea sends audio or text directly to the providers you configure when a task needs them. It keeps API keys in Android's protected storage and excludes them from data exports. A Hmmmidea account is unnecessary. [Storage and network boundaries](docs/ARCHITECTURE.md#8-security-and-privacy)
 
@@ -35,7 +37,7 @@ Your vault lives on your device. Hmmmidea sends audio or text directly to the pr
 2. In **Settings → GitHub Backup**, enter the repository and token, then tap **Verify and connect**. The first sync backs up ideas that have a finished report.
 3. To recover missing ideas on a device, connect to the same repository and choose **Restore ideas**. To recover a deleted idea, use **Restore from Git history** with the full commit SHA from before the deletion.
 
-GitHub stores readable Markdown. Backups include the report and transcript. Discussion is included by default, and audio uploads are optional. Old versions can remain in Git history after deletion. [Backup and restore behavior](docs/ARCHITECTURE.md#github-backup)
+GitHub stores readable Markdown. Backups include the report, transcript, and validation history. Discussion is included by default, and audio uploads are optional. Old versions can remain in Git history after deletion. [Backup and restore behavior](docs/ARCHITECTURE.md#github-backup)
 
 ## Development setup
 
