@@ -53,8 +53,18 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
 
   useEffect(() => {
     if (!navigationState?.key || !runtime.onboardingComplete) return;
-    return registerNotificationResponseHandler((captureId) => {
-      router.replace({ pathname: "/vault/[id]", params: { id: captureId } });
+    return registerNotificationResponseHandler((destination) => {
+      if (destination.kind === "reminder") {
+        router.navigate({
+          pathname: "/",
+          params: { prompt: destination.prompt },
+        });
+        return;
+      }
+      router.replace({
+        pathname: "/vault/[id]",
+        params: { id: destination.captureId },
+      });
     });
   }, [navigationState?.key, router, runtime.onboardingComplete]);
 

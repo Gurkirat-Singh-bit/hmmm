@@ -28,6 +28,7 @@ import { JOB_RUNTIME } from "@/features/jobs/config";
 import {
   androidNotificationPort,
   cancelPendingGenericNotifications,
+  syncIdeaReminders,
 } from "@/features/notifications/android-notifications";
 import {
   readPreferences,
@@ -132,7 +133,9 @@ async function hydrate(): Promise<AppRuntime> {
   requireAndroid();
   // Legacy setup migration runs before the shared handle is opened.
   const preferences = await readPreferences();
-  await cancelPendingGenericNotifications(preferences.notifications);
+  void cancelPendingGenericNotifications(preferences.notifications).catch(
+    () => undefined,
+  );
   const database = await openAppDatabase();
   let runner: ForegroundJobRunner | null = null;
   let unsubscribeDatabase: (() => void) | null = null;
@@ -181,11 +184,13 @@ async function hydrate(): Promise<AppRuntime> {
         void refresh().catch(() => undefined);
       }
     });
-    appStateSubscription = AppState.addEventListener("change", () => {
+    appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void syncIdeaReminders().catch(() => undefined);
       wake();
       void refresh().catch(() => undefined);
     });
     await refresh();
+    void syncIdeaReminders().catch(() => undefined);
     activeRunner.start();
     runtime = appRuntime;
     return appRuntime;

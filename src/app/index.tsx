@@ -5,7 +5,7 @@
  * @license MIT
  */
 
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -31,9 +31,11 @@ import {
   isOnboardingComplete,
   readPreferences,
 } from "@/features/onboarding/storage";
+import { ideaReminderPrompt } from "@/features/notifications/config";
 import { deleteCaptures } from "@/features/vault/vault-service";
 export default function HomeScreen() {
   const router = useRouter();
+  const { prompt } = useLocalSearchParams<{ prompt?: string }>();
   const [name, setName] = useState("there");
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -118,7 +120,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <HomeGreeting name={name} />
+        <HomeGreeting name={name} prompt={ideaReminderPrompt(prompt)} />
         <VoiceCapturePanel
           capture={capture.capture}
           onCancel={capture.cancel}
