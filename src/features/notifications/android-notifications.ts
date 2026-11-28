@@ -148,7 +148,7 @@ export function registerNotificationResponseHandler(
   void loadNotifications()
     .then(async (notifications) => {
       if (!active || !notifications) return;
-      const open = (data: Record<string, unknown>) => {
+      const open = (data: Record<string, unknown> | undefined) => {
         const captureId = notificationCaptureId(data);
         if (captureId) handler(captureId);
       };

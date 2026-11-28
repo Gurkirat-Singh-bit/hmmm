@@ -62,10 +62,7 @@ function RootNavigator({ runtime }: { runtime: AppRuntimeSnapshot }) {
   const showFeedback = !onboardingRoute && !pathname.startsWith("/settings");
   return (
     <View style={styles.root}>
-      <StatusBar
-        backgroundColor={onboardingRoute ? colors.darkCanvas : colors.canvas}
-        style={onboardingRoute ? "light" : "dark"}
-      />
+      <StatusBar style={onboardingRoute ? "light" : "dark"} />
       <Stack
         screenOptions={({ route }) => ({
           animation: [
@@ -151,7 +148,7 @@ function RuntimeBootstrap({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  feedbackLayer: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+  feedbackLayer: { ...StyleSheet.absoluteFill, zIndex: 10 },
   bootstrap: {
     flex: 1,
     alignItems: "center",

@@ -47,7 +47,9 @@ export function notificationIsEnabled(
 }
 
 /** Reads a safe capture id from notification response data. */
-export function notificationCaptureId(data: Record<string, unknown>) {
-  const value = data[NOTIFICATION_DATA_KEYS.captureId];
+export function notificationCaptureId(
+  data: Record<string, unknown> | undefined,
+) {
+  const value = data?.[NOTIFICATION_DATA_KEYS.captureId];
   return typeof value === "string" && value.length > 0 ? value : null;
 }

@@ -215,7 +215,7 @@ export function SearchableModelPicker({
               )
             }
             ListEmptyComponent={
-              custom ? null : (
+              custom ? undefined : (
                 <View style={styles.empty}>
                   {loading ? <ActivityIndicator color={colors.ink} /> : null}
                   <Text style={styles.emptyTitle}>

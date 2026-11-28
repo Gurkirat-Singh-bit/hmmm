@@ -9,6 +9,7 @@ import { useRef } from "react";
 import {
   KeyboardAvoidingView,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -27,7 +28,7 @@ import {
 export default function OnboardingScreen() {
   const flow = useOnboardingFlow();
   const { height } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const moveForward = () => {
     if (flow.next()) {
       scrollRef.current?.scrollTo({ animated: true, y: 0 });

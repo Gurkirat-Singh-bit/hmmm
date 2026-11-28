@@ -230,7 +230,7 @@ export function readRecoveredWav(file: File): AudioAsset {
   const handle = file.open();
   let header: Uint8Array;
   try {
-    header = handle.readBytes(WAV_HEADER_BYTES);
+    header = handle.readBytesSync(WAV_HEADER_BYTES);
   } finally {
     handle.close();
   }
