@@ -5,6 +5,8 @@
  * @license MIT
  */
 
+import type { ValidationRound } from "../validation/contracts";
+
 export type IsoTimestamp = string;
 export type DataGeneration = number;
 export type CaptureId = string;
@@ -394,6 +396,7 @@ export type ExportCapture = Readonly<{
   reports: readonly ReportRecord[];
   sources: readonly SourceRecord[];
   messages: readonly MessageRecord[];
+  validationRounds: readonly ValidationRound[];
 }>;
 
 /** Dedicated safe DTOs exclude credentials, audio paths/bytes, temp drafts, cleanup, and tombstones. */
@@ -412,6 +415,7 @@ export type ExportRequest =
       capture: CaptureRecord;
       report: ReportRecord;
       sources: readonly SourceRecord[];
+      validationRounds?: readonly ValidationRound[];
     }>;
 
 export type ExportArtifact = Readonly<{
@@ -495,6 +499,7 @@ export type LocalDataChange = Readonly<{
     | "recording-drafts"
     | "captures"
     | "reports"
+    | "validation-rounds"
     | "sources"
     | "messages"
     | "discussion-drafts"

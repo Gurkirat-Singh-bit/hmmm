@@ -129,7 +129,15 @@ export function parseSerpApiResults(payload: unknown): ResearchResult {
         date && Number.isFinite(Date.parse(date))
           ? new Date(date).toISOString()
           : undefined;
-      return [{ url: link, title, text: snippet, publishedAt: parsedDate }];
+      return [
+        {
+          url: link,
+          title,
+          text: snippet,
+          publishedAt: parsedDate,
+          origin: "search-preview" as const,
+        },
+      ];
     });
   if (!citations.length) throw emptyResults();
   const normalized = normalizeCitations(citations, providerId);

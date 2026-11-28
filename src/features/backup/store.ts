@@ -24,11 +24,19 @@ import {
   type ReportRow,
   type SourceRow,
 } from "../storage/stores/store-shared";
+import {
+  listValidationRounds,
+  mapValidationRound,
+} from "../storage/stores/validation-store";
 import { BACKUP_ATTEMPTS, BACKUP_BATCH_ID } from "./config";
 import type { BackupConnection, CaptureSyncState } from "./contracts";
 import type { BackupSnapshot } from "./markdown";
 
-type SnapshotRow = { capture_json: string; messages_json: string };
+type SnapshotRow = {
+  capture_json: string;
+  messages_json: string;
+  validation_json?: string;
+};
 type SyncJob = Extract<JobRecord, { kind: "sync-capture" }>;
 
 export async function readConnection(
@@ -105,7 +113,15 @@ async function snapshot(
     (message) =>
       mapMessage({ ...message, proposal_json: null, error_json: null }),
   );
-  return { capture, reports, sources, messages };
+  const validationRounds =
+    row.validation_json === undefined
+      ? await listValidationRounds(database, capture.id)
+      : (
+          JSON.parse(row.validation_json) as Parameters<
+            typeof mapValidationRound
+          >[0][]
+        ).map(mapValidationRound);
+  return { capture, reports, sources, messages, validationRounds };
 }
 
 export class BackupStore {
@@ -235,7 +251,7 @@ export class BackupStore {
   readJobSnapshot(jobId: string) {
     return this.store.readSnapshot(async (database) => {
       const row = await database.getFirstAsync<SnapshotRow>(
-        "SELECT capture_json, messages_json FROM backup_events WHERE job_id = ?",
+        "SELECT capture_json, messages_json, validation_json FROM backup_events WHERE job_id = ?",
         [jobId],
       );
       return row ? snapshot(database, row) : null;

@@ -29,6 +29,7 @@ export type SyncJobPayload = Readonly<{
   reason:
     | "capture-ready"
     | "report-updated"
+    | "validation-updated"
     | "star-toggle"
     | "discussion-append"
     | "audio-retained"

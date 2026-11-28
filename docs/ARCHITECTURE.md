@@ -142,6 +142,10 @@ Responsibilities:
 
 An unknown or deleted capture ID must show a useful not-found state with navigation back to the Vault.
 
+#### Idea validation
+
+Idea Detail can keep one open test per idea. A round saves the selected assumption, how to check it, and what would change the user's decision. A user can look up source leads through the configured research provider, open the original source, or bring their own observation. Searches require research consent and send the selected assumption to the AI provider. Results and decisions are user-saved and remain available across report revisions. Completing a round lets the user start another with a revised assumption. Validation history is included in data exports and in GitHub Backup for report-ready ideas. [Idea validation research](./IDEA-VALIDATION.md)
+
 ### 3.6 Discuss
 
 There are two levels:
@@ -239,6 +243,7 @@ SQLite is the source of truth for structured application data. The exact schema 
 | --- | --- | --- |
 | Capture | id, timestamps, title, summary, kind, status, transcript, audio URI, duration, starred, error | Root record for an idea |
 | Report | capture ID, gist, evidence, risks, next step, verdict, sources, revision | Structured separately or stored as validated JSON initially |
+| Validation round | capture ID, round, assumption, check, criteria, observation, optional source link, outcome, decision | One open round per capture. Completed rounds survive report regeneration. |
 | Source | title, URL, domain | Must accept only safe links for opening |
 | Message | id, capture ID, role, content, timestamp | Cascade-delete with its capture |
 | Job | id, capture ID, kind, status, attempts, last error, timestamps | Durable transcription/analysis work |

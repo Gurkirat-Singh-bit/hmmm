@@ -16,6 +16,7 @@ import type {
 } from "@/features/domain/contracts";
 import { normalizeError } from "@/features/domain/errors";
 import type { JobRecord } from "@/features/jobs/contracts";
+import type { ValidationRound } from "@/features/validation/contracts";
 
 import { getVaultDatabase } from "./vault-runtime";
 
@@ -27,6 +28,7 @@ export type IdeaDetailState = Readonly<{
     revisions: readonly ReportRecord[];
     sources: readonly SourceRecord[];
     jobs: readonly JobRecord[];
+    validationRounds: readonly ValidationRound[];
     isProvisional: boolean;
   }> | null;
   error: NormalizedError | null;
@@ -62,12 +64,14 @@ export function useIdeaDetail(
           if (active) setState({ loading: false, data: null, error: null });
           return;
         }
-        const [activeReport, provisional, revisions, jobs] = await Promise.all([
-          database.repositories.reports.getActive(captureId),
-          database.repositories.reports.getLatestProvisional(captureId),
-          database.repositories.reports.listRevisions(captureId),
-          database.repositories.jobs.listForCapture(captureId),
-        ]);
+        const [activeReport, provisional, revisions, jobs, validationRounds] =
+          await Promise.all([
+            database.repositories.reports.getActive(captureId),
+            database.repositories.reports.getLatestProvisional(captureId),
+            database.repositories.reports.listRevisions(captureId),
+            database.repositories.jobs.listForCapture(captureId),
+            database.repositories.validation.list(captureId),
+          ]);
         const report =
           selectedRevision === null
             ? (activeReport ?? provisional)
@@ -90,6 +94,7 @@ export function useIdeaDetail(
               revisions,
               sources,
               jobs,
+              validationRounds,
               isProvisional: report?.phase === "provisional",
             },
             error: null,
@@ -110,6 +115,7 @@ export function useIdeaDetail(
           if (
             change.table === "captures" ||
             change.table === "reports" ||
+            change.table === "validation-rounds" ||
             change.table === "sources" ||
             change.table === "jobs"
           )

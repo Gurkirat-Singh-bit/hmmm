@@ -154,6 +154,63 @@ async function commitCapture() {
 }
 
 describe("SQLite repositories", () => {
+  test("keeps one open validation test, preserves results for the next round, and cascades deletion", async () => {
+    const { capture } = await commitCapture();
+    const validation = repositories.validation;
+    const plan = {
+      assumption: "Clients need an account to approve a version.",
+      check: "Read the approval workflow documentation.",
+      criteria: "An account-free workflow would challenge the claim.",
+    };
+    const [first, duplicate] = await Promise.allSettled([
+      validation.start(capture, plan),
+      validation.start(capture, plan),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(duplicate.status).toBe("rejected");
+    const result = {
+      observation: "External reviewers can approve without an account.",
+      sourceUrl: "https://example.com/review#approvals",
+      outcome: "challenges",
+      decision: "revise",
+      note: "Look at workshops that lack a shared review workflow.",
+    };
+    await expect(
+      validation.finish(capture, 1, {
+        ...result,
+        sourceUrl: "https://example.com/?token=secret",
+      }),
+    ).rejects.toThrow("without credentials");
+    await expect(
+      validation.finish(capture, 1, { ...result, note: "" }),
+    ).rejects.toThrow("what you would change");
+    await validation.finish(capture, 1, result);
+    await expect(validation.finish(capture, 1, result)).rejects.toThrow(
+      "already been closed",
+    );
+    await validation.start(capture, {
+      ...plan,
+      assumption: "Workshops rely on email approval.",
+    });
+    const rounds = await validation.list(capture.id);
+    expect(rounds.map(({ round, result }) => [round, result])).toEqual([
+      [1, result],
+      [2, null],
+    ]);
+    expect(rounds[0].plan).toEqual(plan);
+    const exported = await repositories.exports.readNonSecretBundle(now);
+    expect(exported.captures[0].validationRounds).toEqual(rounds);
+    await repositories.deletions.stage({
+      operationId: "validation-delete",
+      target: { kind: "capture", captureId: capture.id },
+      requestedAt: now,
+    });
+    expect(await validation.list(capture.id)).toEqual([]);
+    await expect(validation.start(capture, plan)).rejects.toThrow(
+      "no longer available",
+    );
+  });
+
   test("commits capture and job atomically and keeps enqueue idempotent", async () => {
     const { job } = await commitCapture();
     expect(await repositories.recordingDrafts.get("capture-1")).toBeNull();

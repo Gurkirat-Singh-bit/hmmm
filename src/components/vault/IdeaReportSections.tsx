@@ -17,7 +17,7 @@ import {
   MagnifyingGlassIcon as MagnifyingGlass,
   WarningCircleIcon as Warning,
 } from "phosphor-react-native";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -51,6 +51,7 @@ export function IdeaReportSections({
   revisions,
   sharingPdf,
   sources,
+  validation,
 }: {
   capture: CaptureRecord;
   jobs: readonly JobRecord[];
@@ -66,6 +67,7 @@ export function IdeaReportSections({
   revisions: readonly ReportRecord[];
   sharingPdf: boolean;
   sources: readonly SourceRecord[];
+  validation?: ReactNode;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const isActive = report?.revision === capture.activeReportRevision;
@@ -181,6 +183,7 @@ export function IdeaReportSections({
             report={report}
             sharingPdf={sharingPdf}
             sources={sources}
+            validation={validation}
           />
           {!editable && report.phase === "final" ? (
             <Text style={styles.locked}>Historical reports are read-only.</Text>
@@ -401,6 +404,7 @@ function ReportBody({
   report,
   sharingPdf,
   sources,
+  validation,
 }: {
   editable: boolean;
   onOpenCitation(url: string, domain: string): Promise<void>;
@@ -412,6 +416,7 @@ function ReportBody({
   report: ReportRecord;
   sharingPdf: boolean;
   sources: readonly SourceRecord[];
+  validation?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -596,6 +601,7 @@ function ReportBody({
           </>
         )}
       </ReportCard>
+      {validation}
       <ReportCard color={colors.calmSoft} label="EVIDENCE">
         {editing ? (
           <InlineInput

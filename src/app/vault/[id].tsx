@@ -17,6 +17,7 @@ import { IdeaDetailHeader } from "@/components/vault/IdeaDetailHeader";
 import { IdeaDetailState } from "@/components/vault/IdeaDetailState";
 import { IdeaReportSections } from "@/components/vault/IdeaReportSections";
 import { IdeaSourceAudio } from "@/components/vault/IdeaSourceAudio";
+import { IdeaValidation } from "@/components/vault/IdeaValidation";
 import { RegenerationControl } from "@/components/vault/RegenerationControl";
 import { colors, onboardingFonts, spacing } from "@/constants/theme";
 import type { ReportField } from "@/features/domain/contracts";
@@ -62,7 +63,8 @@ export default function IdeaDetailScreen() {
     return (
       <IdeaDetailState kind="missing" onBack={() => router.replace("/vault")} />
     );
-  const { capture, jobs, report, revisions, sources } = detail.data;
+  const { capture, jobs, report, revisions, sources, validationRounds } =
+    detail.data;
   const activeReport =
     capture.activeReportRevision === null
       ? null
@@ -127,7 +129,7 @@ export default function IdeaDetailScreen() {
     setSharingPdf(true);
     setNotice(null);
     try {
-      await shareIdeaPdfExport(capture, report, sources);
+      await shareIdeaPdfExport(capture, report, sources, validationRounds);
       setNotice("The PDF share sheet is open.");
     } catch (error) {
       setNotice(
@@ -145,7 +147,7 @@ export default function IdeaDetailScreen() {
   const remove = () => {
     Alert.alert(
       "Delete this idea?",
-      "Its report, discussion, transcript, and saved source audio will be removed from this device. If GitHub Backup is connected, its files will be removed from the current branch and can still be recovered from Git history.",
+      "Its report, validation history, discussion, transcript, and saved source audio will be removed from this device. If GitHub Backup is connected, its files will be removed from the current branch and can still be recovered from Git history.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -229,6 +231,20 @@ export default function IdeaDetailScreen() {
           revisions={revisions}
           sharingPdf={sharingPdf}
           sources={sources}
+          validation={
+            capture.transcript ? (
+              <IdeaValidation
+                key={`${capture.id}:${capture.generation}`}
+                capture={capture}
+                rounds={validationRounds}
+                suggestedAssumption={(activeReport ?? report)?.content.risks[0]}
+                suggestedCheck={(activeReport ?? report)?.content.nextMove}
+                onChange={detail.refresh}
+                onOpenSource={openCitation}
+                onResearchSettings={() => router.push("/settings/research")}
+              />
+            ) : null
+          }
         />
       </ScrollView>
     </SafeAreaView>

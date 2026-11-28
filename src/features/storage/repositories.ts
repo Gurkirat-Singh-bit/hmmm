@@ -22,6 +22,7 @@ import {
 } from "./stores/message-store";
 import { SqlitePreferencesRepository } from "./stores/preference-store";
 import { SqliteReportRepository } from "./stores/report-store";
+import { SqliteValidationRepository } from "./stores/validation-store";
 
 export { mapJob } from "./stores/store-shared";
 export { SqliteCleanupQueueRepository } from "./stores/cleanup-store";
@@ -31,6 +32,7 @@ export { SqliteJobRepository } from "./stores/job-store";
 export type SqliteRepositories = AppRepositories &
   Readonly<{
     backup: BackupStore;
+    validation: SqliteValidationRepository;
     jobs: SqliteJobRepository;
     cleanup: SqliteCleanupQueueRepository;
     deletions: SqliteDeletionRepository;
@@ -42,6 +44,7 @@ export function createSqliteRepositories(
 ): SqliteRepositories {
   return {
     backup: new BackupStore(store),
+    validation: new SqliteValidationRepository(store),
     recordingDrafts: new SqliteRecordingDraftRepository(store),
     captures: new SqliteCaptureRepository(store),
     reports: new SqliteReportRepository(store),

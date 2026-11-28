@@ -17,6 +17,16 @@ import {
   transcriptColumns,
 } from "../storage/stores/store-shared";
 import {
+  insertValidationRound,
+  validationSourceUrl,
+} from "../storage/stores/validation-store";
+import {
+  VALIDATION_TEXT_LIMIT,
+  evidenceOutcomes,
+  validationDecisions,
+  type ValidationRound,
+} from "../validation/contracts";
+import {
   audioPath,
   CAPTURE_BACKUP_ID,
   GITHUB_FILE_LIMIT,
@@ -130,6 +140,67 @@ function parseAudio(value: unknown): PortableIdea["audio"] {
 
 const origins = ["ai-generated", "user-edited", "discussion-update"] as const;
 
+function parseValidationRounds(value: unknown): ValidationRound[] {
+  if (value === undefined) return [];
+  const entries = array(value);
+  const text = (value: unknown, required = true) => {
+    const result = string(value).trim();
+    if ((required && !result) || result.length > VALIDATION_TEXT_LIMIT)
+      invalid();
+    return result;
+  };
+  return entries.map((value, index) => {
+    const entry = record(value);
+    if (entry.round !== index + 1) invalid();
+    const plan = record(entry.plan);
+    const startedAt = time(entry.startedAt);
+    const completedAt =
+      entry.completedAt === null ? null : time(entry.completedAt);
+    if (!completedAt && (index !== entries.length - 1 || entry.result !== null))
+      invalid();
+    let result: ValidationRound["result"] = null;
+    if (completedAt) {
+      const saved = record(entry.result);
+      const outcome = oneOf(
+        saved.outcome,
+        Object.keys(evidenceOutcomes) as (keyof typeof evidenceOutcomes)[],
+      );
+      const decision = oneOf(
+        saved.decision,
+        Object.keys(
+          validationDecisions,
+        ) as (keyof typeof validationDecisions)[],
+      );
+      let sourceUrl = nullable(saved.sourceUrl);
+      if (sourceUrl !== null) {
+        try {
+          sourceUrl = validationSourceUrl(sourceUrl);
+        } catch {
+          invalid();
+        }
+      }
+      result = {
+        observation: text(saved.observation),
+        sourceUrl,
+        outcome,
+        decision,
+        note: text(saved.note, decision === "revise"),
+      };
+    }
+    return {
+      round: index + 1,
+      plan: {
+        assumption: text(plan.assumption),
+        check: text(plan.check),
+        criteria: text(plan.criteria),
+      },
+      result,
+      startedAt,
+      completedAt,
+    };
+  });
+}
+
 function provenance(entry: Values, key: string) {
   const field = record(entry[key]);
   return {
@@ -234,6 +305,7 @@ function parseIdea(value: unknown): PortableIdea {
     reports,
     sources,
     audio: parseAudio(entry.audio),
+    validationRounds: parseValidationRounds(entry.validationRounds),
   };
 }
 
@@ -442,6 +514,8 @@ export class BackupRestore {
         ],
       );
       const revisions = new Set(idea.reports.map((report) => report.revision));
+      for (const round of idea.validationRounds ?? [])
+        await insertValidationRound(database, id, round);
       for (const report of idea.reports) {
         const parent = report.supersedesRevision;
         await database.runAsync(

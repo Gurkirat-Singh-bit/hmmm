@@ -147,6 +147,7 @@ export type ResearchFinding = Readonly<{
   id: string;
   text: string;
   sourceIds: readonly string[];
+  origin?: "source-excerpt" | "search-preview";
 }>;
 
 export type ResearchResult = Readonly<{
@@ -177,14 +178,10 @@ export type ResearchRequest = Readonly<{
   captureId: CaptureId;
   transcript: string;
   languageTag: string;
+  targetClaim?: string;
 }>;
 
-export type ResearchQueryRequest = Readonly<{
-  requestId: string;
-  captureId: CaptureId;
-  transcript: string;
-  languageTag: string;
-}>;
+export type ResearchQueryRequest = ResearchRequest;
 
 export type SearchProviderContext = Readonly<{ apiKey: string | null }>;
 
